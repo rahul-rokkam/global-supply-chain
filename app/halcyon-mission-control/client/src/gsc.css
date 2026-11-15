@@ -208,3 +208,7 @@ body.gsc { margin: 0; background: var(--bg); color: var(--fg); font-family: var(
 .hl { background: rgba(70,200,189,.16); color: var(--chip); border-radius: 2px; padding: 0 3px; }
 .ic-done { color: var(--accent); font-weight: 700; }
 .gp-body > * { flex-shrink: 0; }
+/* simplified presentation */
+.subq .tb { display: none; }
+.gov-bar { gap: 8px; }
+.answer .txt { font-size: 14px; }

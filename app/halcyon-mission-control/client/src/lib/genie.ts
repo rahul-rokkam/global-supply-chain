@@ -58,7 +58,7 @@ export async function askGenie(question: string, conversationId: string | undefi
         const msg = evt.message as { content?: string; attachments?: RawAttachment[]; conversationId?: string };
         out.conversationId = msg.conversationId ?? out.conversationId;
         for (const a of msg.attachments ?? []) {
-          if (a.text?.content) out.text += (out.text ? '\n\n' : '') + a.text.content;
+          if (a.text?.content && !a.text.content.trim().endsWith('?')) out.text += (out.text ? '\n\n' : '') + a.text.content;
           if (a.suggestedQuestions) out.suggested = a.suggestedQuestions;
           if (a.query && a.attachmentId) {
             const q = byId.get(a.attachmentId) ?? { attachmentId: a.attachmentId };

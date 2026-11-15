@@ -61,7 +61,7 @@ INSTRUCTIONS = [
     "To find equivalent or interchangeable parts across programs, use part_equivalence (ranked by match_rank) joined to part_equivalence_evidence for the signals (NSN, SCD, datasheet specs, qualification, ECN, PO text). Mention the candidate's program, part number, supplier part number, match_score and quantity on hand from inventory_index.",
     "'How many HDS programs a supplier supports' = COUNT(DISTINCT program_id) in po_lines for that supplier. Company size = meridian_firmographics.employees and annual_revenue_usd, joined to suppliers on duns. Financial stability = meridian_supplier_financial_risk (financial_stress_class 1 = lowest risk, 5 = highest), joined on duns. Meridian data arrives via Open Sharing from Databricks Marketplace.",
     "When comparing suppliers, return one row per supplier with: supplier_name, OTD last 24 months, OTD last 12 months, quality escapes in last 24 months, employees, annual revenue, programs supported, financial_stress_class, failure_score_percentile and risk_trend.",
-    "Keep answers short and executive-ready: lead with the decision-relevant number. Round percentages to one decimal place.",
+    "Answer in at most two short sentences for an executive audience: lead with the decision-relevant number, avoid listing every column. Round percentages to whole numbers.",
     "Do not end answers with a follow-up question or offer further analysis. State the conclusion and stop.",
 ]
 

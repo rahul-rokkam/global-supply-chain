@@ -17,18 +17,13 @@ export function InventoryPage() {
   return (
     <div className="grid" style={{ gap: 16, maxWidth: 1200 }}>
       <div>
-        <div className="eyebrow accent">Enterprise inventory · 6 programs · 1,347 stock records</div>
-        <h1 className="mc-title" style={{ fontSize: 26 }}>Find stock anywhere in Halcyon</h1>
-        <p className="mc-lede" style={{ fontSize: 13.5 }}>Keyword search across part number, nomenclature, supplier and supplier P/N. Results respect the program-boundary policy.</p>
+        <div className="eyebrow accent">Enterprise inventory · all programs</div>
+        <h1 className="mc-title" style={{ fontSize: 32 }}>Search stock across Halcyon</h1>
       </div>
       <form className="row" onSubmit={(e) => { e.preventDefault(); setQ(text); }}>
-        <input className="input" style={{ fontSize: 15, padding: '12px 14px' }} placeholder="Search part number, nomenclature or supplier (e.g. Corvane IMU-T7)" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+        <input className="input" style={{ fontSize: 15, padding: '12px 14px' }} placeholder="Part number, name or supplier" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
         <button className="btn primary" style={{ padding: '12px 18px' }} type="submit">Search</button>
       </form>
-      <div className="row" style={{ gap: 6 }}>
-        <span className="dim" style={{ fontSize: 11 }}>Filters:</span>
-        <span className="badge">All programs</span><span className="badge">On hand &gt; 0</span><span className="badge">Exact keyword</span>
-      </div>
 
       {searched && (
         <div className="card">
@@ -40,11 +35,8 @@ export function InventoryPage() {
           {!loading && data && data.length === 0 && (
             <div style={{ padding: '34px 20px', textAlign: 'center' }}>
               <div className="kpi-val" style={{ color: 'var(--muted)' }}>0</div>
-              <div style={{ fontSize: 14, fontWeight: 600, marginTop: 6 }}>No stock found across 6 programs</div>
-              <div className="muted" style={{ fontSize: 12, marginTop: 4, maxWidth: 520, marginInline: 'auto' }}>
-                Each program catalogs parts in its own PLM and ERP conventions. The same item can carry a different part number, nomenclature and supplier.
-              </div>
-              <button className="genie-btn" style={{ marginTop: 16 }} onClick={() => openGenie(SAMPLE_QUESTIONS.equivalents)}><GenieMark size={15} /> Broaden with Genie: specs, NSN, drawings →</button>
+              <div style={{ fontSize: 16, fontWeight: 600, marginTop: 6 }}>No matches in any program</div>
+              <button className="genie-btn" style={{ marginTop: 18, fontSize: 14, padding: '11px 16px' }} onClick={() => openGenie(SAMPLE_QUESTIONS.equivalents)}><GenieMark size={16} /> Broaden search with Genie →</button>
             </div>
           )}
           {!loading && data && data.length > 0 && (

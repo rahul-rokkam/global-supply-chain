@@ -37,18 +37,12 @@ export function GeniePanel() {
           <div className="gp-mark"><GenieMark /></div>
           <div style={{ flex: 1 }}>
             <div className="gp-title">Genie <span className="badge bad">Supply chain</span></div>
-            <div className="gp-sub">VANGUARD-GPI Supply Chain agent · governed by Unity Catalog · via Unity AI Gateway</div>
+            <div className="gp-sub">Governed by Unity Catalog · via Unity AI Gateway</div>
           </div>
           <button className="btn ghost" onClick={newInvestigation}>↻ New investigation</button>
           <button className="btn ghost" onClick={closeGenie} aria-label="Close">✕</button>
         </div>
-        <div className="gov-bar">
-          <span className="badge accent">Unity Catalog</span> runs as <b className="mono" style={{ color: 'var(--fg-2)' }}>{PERSONA.email}</b>
-          <span className="dim">·</span>
-          <span className="badge">Row filter · program_boundary</span>
-          <span className="badge">Column mask · cross-program commercials</span>
-          <span className="badge accent">AI Gateway · guardrails · audit</span>
-        </div>
+        <div className="gov-bar"><Lock /> Answers as <b style={{ color: 'var(--fg-2)' }}>{PERSONA.name}</b> with your Unity Catalog permissions</div>
         <div className="gp-body" ref={bodyRef}>
           {runs.length === 0 && (
             <div className="muted" style={{ textAlign: 'center', marginTop: 60 }}>
@@ -159,22 +153,22 @@ function RunView({ run, conv, scrollRef, onDone }: { run: Run; conv: React.Mutab
         <div className="t">{run.question}</div>
       </div>
       <div className="trace">
-        <div className="trace-status">
+        <div className="trace-status" style={phase === 'done' && !expanded ? { borderBottom: 0, paddingBottom: 0, marginBottom: 0 } : undefined}>
           {phase === 'done' ? <span className="ic-done">✓</span> : <span className="spin" />}
           {header}
           {(phase === 'query' || phase === 'synth' || phase === 'done') && <span className="meta">{nQueries} queries · {nQueries + 3} tables{phase !== 'done' ? ` · ${status.toLowerCase().replace(/_/g, ' ')}` : ''}</span>}
           {phase === 'done' && <button className="btn ghost" style={{ marginLeft: 'auto', padding: '3px 8px', fontSize: 11 }} onClick={() => setExpanded((x) => !x)}>{expanded ? 'Collapse trace' : 'Show trace'}</button>}
         </div>
-        <div className="steps">
+        {!(phase === 'done' && !expanded) && <div className="steps">
           <Step state={state('interpret', ORDER)} label="Interpreting program question">
             {now < tOnto + 800 && <div className="det">{script.routing}</div>}
           </Step>
           <Step state={state('onto', ORDER)} label="Ontology consulted" show={now >= tOnto}>
-            <div className="det"><b>{script.entitiesLine.split(' · ')[0]}</b> · {script.entitiesLine.split(' · ').slice(1).join(' · ')}</div>
+            <div className="det">{script.entitiesLine}</div>
             {phase === 'done' && !expanded ? null : <div className="onto"><OntologyGraph path={script.path} lit={lit} /><div className="legend">{script.legend}</div></div>}
           </Step>
           <Step state={state('resolve', ORDER)} label="Resolving entities and relationships" show={now >= tResolve}>
-            <div className="det">Resolved from the question: <b>{script.resolved}</b></div>
+            <div className="det"><b>{script.resolved}</b></div>
           </Step>
           <Step state={state('query', ORDER)} label="Querying governed data" show={now >= tQuery}>
             {!(phase === 'done' && !expanded) && script.subqueries.slice(0, sqVisible).map((sq, i) => {
@@ -195,7 +189,7 @@ function RunView({ run, conv, scrollRef, onDone }: { run: Run; conv: React.Mutab
             )}
           </Step>
           <Step state={state('synth', ORDER)} label={script.synth} show />
-        </div>
+        </div>}
       </div>
       {error && <div className="answer"><div className="txt" style={{ color: 'var(--bad)' }}>{error}</div></div>}
       {finished && result && <Answer run={run} result={result} />}
@@ -214,6 +208,11 @@ function Step({ state, label, show = true, children }: { state: string; label: s
 }
 
 // ---------------------------------------------------------------------------------------------
+function firstSentence(t: string) {
+  const m = t.match(/^[\s\S]*?\.(\s|$)/);
+  return (m ? m[0] : t).trim();
+}
+
 function md(text: string) {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
   return parts.map((p, i) => (p.startsWith('**') ? <strong key={i}>{p.slice(2, -2)}</strong> : <span key={i}>{p}</span>));
@@ -277,26 +276,26 @@ function Answer({ run, result }: { run: Run; result: GenieResult }) {
         <div className="sec" style={{ borderTop: 0, display: 'flex', alignItems: 'center', gap: 18, background: 'var(--bad-soft)' }}>
           <div className="hero-val" style={{ color: 'var(--bad)', fontSize: 44 }}>+{impact}<span style={{ fontSize: 18 }}> days</span></div>
           <div>
-            <div className="eyebrow bad">Lot 1 milestone · will be violated</div>
-            <div style={{ fontSize: 13, marginTop: 4, color: 'var(--fg-2)' }}>Projected completion after the 29 Jan 2027 due date. Expediting Corvane still misses.</div>
+            <div className="eyebrow bad">Lot 1 milestone missed</div>
+            <div style={{ fontSize: 13, marginTop: 4, color: 'var(--fg-2)' }}>Expediting Corvane still misses.</div>
           </div>
         </div>
       )}
-      <div className="txt">{md(result.text || 'Here is what I found.')}</div>
+      {(showSql || run.intent === 'impact' || run.intent === 'generic') && (
+        <div className="txt">{md(showSql ? result.text : firstSentence(result.text || 'Here is what I found.'))}</div>
+      )}
       {run.intent === 'equivalents' && <div className="sec"><MatchCard /></div>}
       {run.intent === 'compare' && table && <div className="sec"><CompareCard table={table} /></div>}
-      {table && <div className="sec"><ResultTable table={table} /></div>}
       {impact !== null && impact > 0 && (
-        <div className="sec row">
-          <button className="btn" onClick={() => { closeGenie(); void nav('/inventory'); }}>Search enterprise inventory →</button>
-          <span className="dim" style={{ fontSize: 11.5 }}>Expedite is not an option; look for the part elsewhere in HDS.</span>
+        <div className="sec">
+          <button className="btn primary" onClick={() => { closeGenie(); void nav('/inventory'); }}>Search enterprise inventory →</button>
         </div>
       )}
-      <div className="sec">
-        <button className="btn ghost" onClick={() => setShowSql((s) => !s)}>{showSql ? 'Hide' : 'Show'} generated SQL ({result.queries.length})</button>
-        {showSql && result.queries.map((q) => <div key={q.attachmentId} className="sqlbox">{q.sql}</div>)}
+      {showSql && table && <div className="sec"><ResultTable table={table} /></div>}
+      {showSql && <div className="sec">{result.queries.map((q) => <div key={q.attachmentId} className="sqlbox">{q.sql}</div>)}</div>}
+      <div className="trust"><Lock /> AI-generated · verify with the SQL
+        <button className="btn ghost" style={{ marginLeft: 'auto', padding: '3px 8px', fontSize: 11 }} onClick={() => setShowSql((s) => !s)}>{showSql ? 'Hide details' : 'Show details'}</button>
       </div>
-      <div className="trust"><Lock /> AI-generated · verify against generated SQL and sources · answered under your Unity Catalog permissions · logged by Unity AI Gateway</div>
     </div>
   );
 }
