@@ -155,7 +155,7 @@ export async function setupActionRoutes(appkit: AppKitWithLakebase) {
 
     app.post('/api/actions/reset', async (_req, res) => {
       try {
-        await appkit.lakebase.query('TRUNCATE app.transfer_orders, app.sourcing_change_requests, app.action_log RESTART IDENTITY');
+        for (const t of ['app.transfer_orders', 'app.sourcing_change_requests', 'app.action_log']) await appkit.lakebase.query(`DELETE FROM ${t}`);
         res.json({ ok: true });
       } catch (err) {
         res.status(500).json({ error: (err as Error).message });
