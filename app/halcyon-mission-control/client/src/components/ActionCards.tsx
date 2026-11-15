@@ -1,4 +1,5 @@
 import { useAnalyticsQuery } from '@databricks/appkit-ui/react';
+import { useNavigate } from 'react-router';
 import type { GenieTable } from '../lib/genie';
 import { isMasked } from '../lib/governance';
 import { useDemo } from '../lib/store';
@@ -8,7 +9,8 @@ const SIGNALS = ['NSN', 'Drawing', 'Specs', 'Qualification', 'Engineering approv
 
 /** The IMU-T7 → NU-30B match: evidence chips, one governed stock line, two actions. */
 export function MatchCard() {
-  const { setDocOpen, setDrawer, transfer } = useDemo();
+  const { setDocOpen, setDrawer, transfer, closeGenie } = useDemo();
+  const nav = useNavigate();
   const inv = useAnalyticsQuery('donor_inventory', {});
   const d = inv.data?.[0];
   const masked = d ? isMasked('unit_cost_usd', d.program_id) : true;
@@ -31,8 +33,8 @@ export function MatchCard() {
       </div>
       <div className="row">
         <button className="btn" onClick={() => setDocOpen(true)}><DocIcon /> Datasheet</button>
-        <button className="btn primary" onClick={() => setDrawer('transfer')} disabled={!!transfer}>
-          {transfer ? `✓ ${transfer.transfer_id} created` : 'Create transfer PO →'}
+        <button className="btn primary" onClick={() => { setDrawer('transfer'); closeGenie(); void nav('/actions'); }} disabled={!!transfer}>
+          {transfer ? `✓ ${transfer.transfer_id} created` : 'Propose transfer PO →'}
         </button>
       </div>
     </div>
@@ -45,7 +47,8 @@ function col(t: GenieTable, re: RegExp) {
 
 /** Four-metric supplier scorecard built from Genie's result columns. */
 export function CompareCard({ table }: { table: GenieTable }) {
-  const { setDrawer, sourcing } = useDemo();
+  const { setDrawer, sourcing, closeGenie } = useDemo();
+  const nav = useNavigate();
   const ni = col(table, /supplier_name|^supplier$/);
   const metrics: { label: string; re: RegExp; fmt: (v: number) => string; better: 'hi' | 'lo'; max?: number }[] = [
     { label: 'On-time, last 12 mo', re: /otd.*12|12.*otd|on_time.*12/, fmt: (v) => `${v.toFixed(0)}%`, better: 'hi', max: 100 },
@@ -75,8 +78,8 @@ export function CompareCard({ table }: { table: GenieTable }) {
         })}
       </div>
       <div className="row">
-        <button className="btn primary" onClick={() => setDrawer('sourcing')} disabled={!!sourcing}>
-          {sourcing ? `✓ ${sourcing.request_id} sent for review` : 'Request supplier switch →'}
+        <button className="btn primary" onClick={() => { setDrawer('sourcing'); closeGenie(); void nav('/actions'); }} disabled={!!sourcing}>
+          {sourcing ? `✓ ${sourcing.request_id} sent for review` : 'Propose supplier switch →'}
         </button>
         <span className="dim" style={{ fontSize: 11 }}>Meridian data via Open Sharing</span>
       </div>

@@ -28,9 +28,9 @@ export function GeniePanel() {
 
   const newInvestigation = () => { setRuns([]); conv.current = undefined; setBusy(false); };
 
-  if (!genieOpen) return null;
+  // Stay mounted while closed so finished questions are kept, not re-asked on reopen.
   return (
-    <>
+    <div style={genieOpen ? undefined : { display: 'none' }}>
       <div className="gp-scrim" onClick={closeGenie} />
       <aside className="gp" aria-label="Genie supply chain agent">
         <div className="gp-hd">
@@ -62,7 +62,7 @@ export function GeniePanel() {
             : <button className="btn primary" onClick={submit} disabled={!draft.trim()}>Ask</button>}
         </div>
       </aside>
-    </>
+    </div>
   );
 }
 

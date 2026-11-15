@@ -4,7 +4,7 @@ import { DemoProvider, useDemo } from './lib/store';
 import { PERSONA, POLICIES } from './lib/governance';
 import { replayEnabled, setReplay } from './lib/genie';
 import { GeniePanel } from './components/GeniePanel';
-import { DocViewer, SourcingDrawer, TransferDrawer } from './components/Drawers';
+import { DocViewer } from './components/Drawers';
 import { GenieMark, HalcyonMark, Lock } from './components/icons';
 import { MissionControl } from './pages/MissionControl';
 import { InventoryPage } from './pages/InventoryPage';
@@ -13,7 +13,7 @@ import { ActionsPage } from './pages/ActionsPage';
 const nav = ({ isActive }: { isActive: boolean }) => `nav-item${isActive ? ' active' : ''}`;
 
 function Layout() {
-  const { openGenie, resetAll, scenario, sessionKey } = useDemo();
+  const { openGenie, resetAll, scenario, sessionKey, drawer } = useDemo();
   const [replay, setReplayState] = useState(replayEnabled());
   const [govOpen, setGovOpen] = useState(false);
 
@@ -39,7 +39,7 @@ function Layout() {
         <div className="nav-group">Program</div>
         <NavLink to="/" end className={nav}>Mission Control {scenario === 'delayed' && <span className="count">1</span>}</NavLink>
         <NavLink to="/inventory" className={nav}>Inventory search</NavLink>
-        <NavLink to="/actions" className={nav}>Actions &amp; approvals</NavLink>
+        <NavLink to="/actions" className={nav}>Actions &amp; approvals {drawer && <span className="count" style={{ color: 'var(--accent)' }}>1</span>}</NavLink>
         <div className="nav-group">Assist</div>
         <button className="nav-item" onClick={() => openGenie()}><GenieMark size={14} /> Ask Genie</button>
         <div className="rail-foot">
@@ -78,8 +78,6 @@ function Layout() {
         <main className="content"><Outlet /></main>
         <GeniePanel key={sessionKey} />
       </div>
-      <TransferDrawer />
-      <SourcingDrawer />
       <DocViewer />
     </div>
   );

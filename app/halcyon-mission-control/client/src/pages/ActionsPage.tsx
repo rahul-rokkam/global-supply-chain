@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
+import { SourcingAction, TransferAction } from '../components/Drawers';
+import { useDemo } from '../lib/store';
 
 interface Row { [k: string]: unknown }
 const str = (v: unknown): string => (v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v as string | number | boolean));
 interface Data { transfers: Row[]; sourcing: Row[]; log: Row[] }
 
 export function ActionsPage() {
+  const { drawer } = useDemo();
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const load = useCallback(async () => {
@@ -21,9 +24,10 @@ export function ActionsPage() {
     <div className="grid" style={{ gap: 16, maxWidth: 1200 }}>
       <div>
         <div className="eyebrow accent">Lakebase · project halcyon-ops · schema app</div>
-        <h1 className="mc-title" style={{ fontSize: 26 }}>Actions and approvals</h1>
-        <p className="mc-lede" style={{ fontSize: 13.5 }}>Every decision taken in Mission Control is written transactionally to Lakebase serverless Postgres, with a full audit trail.</p>
+        <h1 className="mc-title" style={{ fontSize: 32 }}>Actions and approvals</h1>
       </div>
+      {drawer === 'transfer' && <TransferAction onWritten={() => void load()} />}
+      {drawer === 'sourcing' && <SourcingAction onWritten={() => void load()} />}
       {err && <div className="card pad" style={{ color: 'var(--bad)' }}>{err}</div>}
       <Section title="Internal transfer orders" table="app.transfer_orders" rows={data?.transfers} cols={['transfer_id', 'created_at', 'from_program', 'to_program', 'part_number', 'quantity', 'approver', 'status']} />
       <Section title="Sourcing change requests" table="app.sourcing_change_requests" rows={data?.sourcing} cols={['request_id', 'created_at', 'part_number', 'from_supplier', 'to_supplier', 'reviewer', 'review_due', 'status']} />
@@ -33,6 +37,7 @@ export function ActionsPage() {
 }
 
 function Section({ title, table, rows, cols }: { title: string; table: string; rows?: Row[]; cols: string[] }) {
+  if (!rows || rows.length === 0) return null;
   return (
     <div className="card">
       <div className="cardhd"><span className="eyebrow">{title}</span><span className="mono muted" style={{ fontSize: 11 }}>{table} · {rows?.length ?? 0} rows</span></div>

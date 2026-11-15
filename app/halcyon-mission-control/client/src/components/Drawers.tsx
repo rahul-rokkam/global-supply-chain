@@ -1,21 +1,17 @@
 import { useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 import { useAnalyticsQuery } from '@databricks/appkit-ui/react';
 import { PERSONA, yes } from '../lib/governance';
 import { useDemo, type SourcingRecord, type TransferRecord } from '../lib/store';
 
-function Drawer({ title, eyebrow, children, footer, onClose }: { title: string; eyebrow: string; children: ReactNode; footer: ReactNode; onClose: () => void }) {
+function ActionCard({ title, eyebrow, children, footer }: { title: string; eyebrow: string; children: ReactNode; footer: ReactNode }) {
   return (
-    <>
-      <div className="dr-scrim" onClick={onClose} />
-      <div className="dr" role="dialog" aria-label={title}>
-        <div className="dr-hd">
-          <div className="eyebrow accent">{eyebrow}</div>
-          <div style={{ fontSize: 17, fontWeight: 650, marginTop: 4 }}>{title}</div>
-        </div>
-        <div className="dr-bd">{children}</div>
-        <div className="dr-ft">{footer}</div>
-      </div>
-    </>
+    <div className="card bar-accent" style={{ padding: '18px 22px', maxWidth: 720 }}>
+      <div className="eyebrow accent">{eyebrow}</div>
+      <div style={{ fontSize: 20, fontWeight: 650, margin: '6px 0 12px' }}>{title}</div>
+      <div className="grid" style={{ gap: 12 }}>{children}</div>
+      <div className="row" style={{ gap: 8, marginTop: 16 }}>{footer}</div>
+    </div>
   );
 }
 
@@ -37,16 +33,15 @@ function LakebaseReceipt({ id, table, lines }: { id: string; table: string; line
   );
 }
 
-export function TransferDrawer() {
-  const { drawer, setDrawer, transfer, setTransfer, setScenario } = useDemo();
+export function TransferAction({ onWritten }: { onWritten: () => void }) {
+  const { setDrawer, transfer, setTransfer, setScenario } = useDemo();
+  const nav = useNavigate();
   const inv = useAnalyticsQuery('donor_inventory', {});
   const approver = inv.data?.[0]?.program_manager ?? 'Dana Whitfield';
   const qty = 8;
   const [justification] = useState('Corvane IMU-T7 slip (+42 days) violates Lot 1 Production Readiness (29 Jan). NU-30B is an approved alternate on SCD 7731-IMU-04 (ECN-24-0319). TALON-SR need date is Q3 2027; replenishment PO raised to Brightwater.');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  if (drawer !== 'transfer') return null;
-
   const submit = async () => {
     setBusy(true); setErr(null);
     try {
@@ -58,14 +53,15 @@ export function TransferDrawer() {
       if (!r.ok) throw new Error(j.error ?? 'Write failed');
       setTransfer(j);
       setScenario('recovered');
+      onWritten();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
 
   return (
-    <Drawer eyebrow="Action · inter-program transfer" title="Transfer 8 IMUs from TALON-SR" onClose={() => setDrawer(null)}
+    <ActionCard eyebrow="Proposed by Genie · inter-program transfer" title="Transfer 8 IMUs from TALON-SR"
       footer={transfer
-        ? <button className="btn primary" onClick={() => setDrawer(null)}>Done</button>
-        : <><button className="btn" onClick={() => setDrawer(null)}>Cancel</button><button className="btn primary" onClick={() => void submit()} disabled={busy}>{busy ? 'Writing…' : 'Submit'}</button></>}>
+        ? <button className="btn primary" onClick={() => { setDrawer(null); void nav('/'); }}>Back to Mission Control →</button>
+        : <><button className="btn primary" onClick={() => void submit()} disabled={busy}>{busy ? 'Writing…' : 'Submit for approval'}</button><button className="btn" onClick={() => setDrawer(null)}>Dismiss</button></>}>
       {transfer ? (
         <LakebaseReceipt id={transfer.transfer_id} table="app.transfer_orders" lines={[
           ['Status', 'Waiting for TALON-SR approval'], ['Approver', transfer.approver], ['Lot 1', 'Back on track'],
@@ -76,17 +72,15 @@ export function TransferDrawer() {
           {err && <div style={{ color: 'var(--bad)' }}>{err}</div>}
         </>
       )}
-    </Drawer>
+    </ActionCard>
   );
 }
 
-export function SourcingDrawer() {
-  const { drawer, setDrawer, sourcing, setSourcing } = useDemo();
+export function SourcingAction({ onWritten }: { onWritten: () => void }) {
+  const { setDrawer, sourcing, setSourcing } = useDemo();
   const [rationale] = useState('Corvane OTD fell from 88% to 53% over the last 12 months, with 7 quality escapes and Meridian financial stress class 4 (deteriorating). Brightwater: 98% OTD, 1 escape, class 1, supports 4 HDS programs, and NU-30B is already approved on SCD 7731-IMU-04.');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  if (drawer !== 'sourcing') return null;
-
   const submit = async () => {
     setBusy(true); setErr(null);
     try {
@@ -97,14 +91,15 @@ export function SourcingDrawer() {
       const j = (await r.json()) as SourcingRecord & { error?: string };
       if (!r.ok) throw new Error(j.error ?? 'Write failed');
       setSourcing(j);
+      onWritten();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
 
   return (
-    <Drawer eyebrow="Action · requires human review" title="Switch IMU supplier" onClose={() => setDrawer(null)}
+    <ActionCard eyebrow="Proposed by Genie · requires human review" title="Switch IMU supplier"
       footer={sourcing
-        ? <button className="btn primary" onClick={() => setDrawer(null)}>Done</button>
-        : <><button className="btn" onClick={() => setDrawer(null)}>Cancel</button><button className="btn primary" onClick={() => void submit()} disabled={busy}>{busy ? 'Writing…' : 'Send to reviewer'}</button></>}>
+        ? <button className="btn" onClick={() => setDrawer(null)}>Close</button>
+        : <><button className="btn primary" onClick={() => void submit()} disabled={busy}>{busy ? 'Writing…' : 'Send to reviewer'}</button><button className="btn" onClick={() => setDrawer(null)}>Dismiss</button></>}>
       {sourcing ? (
         <LakebaseReceipt id={sourcing.request_id} table="app.sourcing_change_requests" lines={[
           ['Status', 'Waiting for human review'], ['Reviewer', sourcing.reviewer], ['Due', String(sourcing.review_due).slice(0, 10)],
@@ -116,7 +111,7 @@ export function SourcingDrawer() {
           {err && <div style={{ color: 'var(--bad)' }}>{err}</div>}
         </>
       )}
-    </Drawer>
+    </ActionCard>
   );
 }
 
