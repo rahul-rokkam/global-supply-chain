@@ -244,7 +244,21 @@ donor_line = dict(
     order_date=d("2025-11-17"), promise_date=d("2026-07-27"), revised_promise_date=None,
     receipt_date=d("2026-07-24"), days_late=0, on_time=True, status="Received",
     line_text=f"NAV UNIT FOG 3-AXIS NU-30B IAW HDS SCD {C.SCD} REV C, ATP PER {C.QTP}, CoC REQD")
-po = pd.concat([po, pd.DataFrame([hero_line, donor_line])], ignore_index=True)
+# Keep the story clean: VANGUARD's only open Corvane orders are the delayed Lot 1 PO plus planned Lot 2/3 orders.
+po = po[~((po.supplier_id == C.LATE_SUPPLIER_ID) & (po.program_id == C.HERO_PROGRAM) & po.receipt_date.isna())]
+planned = []
+for num, pid, part_desc, qty, prom, lot in [
+    ("4501-23401", C.HERO_PART_ID, "IMU, TACTICAL FOG, CNV-T7-100", 12, "2027-06-14", "Lot 2"),
+    ("4501-23402", C.HERO_PART_ID, "IMU, TACTICAL FOG, CNV-T7-100", 18, "2027-10-11", "Lot 3"),
+    ("4501-23410", "PRT-VGP-0031", "GYRO, RATE, ROLL CHANNEL CNV-RG-12", 24, "2027-05-17", "Lot 2"),
+    ("4501-23411", "PRT-VGP-0031", "GYRO, RATE, ROLL CHANNEL CNV-RG-12", 36, "2027-09-20", "Lot 3"),
+]:
+    price = float(parts.set_index("part_id").loc[pid, "unit_cost_usd"])
+    planned.append(dict(po_number=num, po_line=10, program_id=C.HERO_PROGRAM, part_id=pid, supplier_id=C.LATE_SUPPLIER_ID,
+                        quantity=qty, unit_price_usd=price, order_date=d("2026-11-02"), promise_date=d(prom),
+                        revised_promise_date=None, receipt_date=None, days_late=None, on_time=None,
+                        status=f"Open - {lot}, not yet in production", line_text=f"{part_desc} {lot} PER SCD {C.SCD} REV C" if pid == C.HERO_PART_ID else f"{part_desc} {lot}"))
+po = pd.concat([po, pd.DataFrame([hero_line, donor_line] + planned)], ignore_index=True)
 po["po_line_id"] = po.po_number + "-" + po.po_line.astype(str)
 
 # --------------------------------------------------------------------------

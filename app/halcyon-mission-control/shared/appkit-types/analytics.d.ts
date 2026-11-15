@@ -5,6 +5,26 @@ import type { SQLTypeMarker, SQLStringMarker, SQLNumberMarker, SQLBooleanMarker,
 
 declare module "@databricks/appkit-ui/react" {
   interface QueryRegistry {
+    corvane_open_orders: {
+        name: "corvane_open_orders";
+        parameters: Record<string, never>;
+        result: Array<{
+          /** @sqlType STRING */
+          po_number: string;
+          /** @sqlType STRING */
+          part_number: string;
+          /** @sqlType STRING */
+          nomenclature: string;
+          /** @sqlType BIGINT */
+          quantity: number;
+          /** @sqlType STRING */
+          promise_date: string;
+          /** @sqlType STRING */
+          status: string;
+          /** @sqlType DOUBLE */
+          value_musd: number;
+        }>;
+      };
     donor_inventory: {
         name: "donor_inventory";
         parameters: Record<string, never>;
@@ -226,6 +246,60 @@ declare module "@databricks/appkit-ui/react" {
           nu_30b: string;
           /** @sqlType BOOLEAN */
           exact_match: boolean;
+        }>;
+      };
+    supplier_compare: {
+        name: "supplier_compare";
+        parameters: Record<string, never>;
+        result: Array<{
+          /** @sqlType STRING */
+          supplier_id: string;
+          /** @sqlType STRING */
+          supplier_name: string;
+          /** @sqlType STRING */
+          hq_city: string;
+          /** @sqlType STRING */
+          hq_state: string;
+          /** @sqlType DOUBLE */
+          otd_12m: number;
+          /** @sqlType DOUBLE */
+          avg_days_late_12m: number;
+          /** @sqlType BIGINT */
+          escapes_24m: number;
+          /** @sqlType BIGINT */
+          hds_programs: number;
+          /** @sqlType DOUBLE */
+          spend_24m_musd: number;
+          /** @sqlType INT */
+          imu_lead_time_weeks: number;
+          /** @sqlType BIGINT */
+          employees: number;
+          /** @sqlType DOUBLE */
+          revenue_musd: number;
+          /** @sqlType BIGINT */
+          years_in_business: number;
+          /** Meridian financial stress class: 1 = lowest risk of financial distress in next 12 months, 5 = highest. */
+          financial_stress_class: number;
+          /** Percentile likelihood of business failure (higher = riskier). */
+          failure_score_percentile: number;
+          /** Payment performance index 1-100 (80 = pays on terms). */
+          paydex: number;
+          /** @sqlType STRING */
+          risk_trend: string;
+        }>;
+      };
+    supplier_otd_trend: {
+        name: "supplier_otd_trend";
+        parameters: Record<string, never>;
+        result: Array<{
+          /** @sqlType STRING */
+          quarter: string;
+          /** @sqlType STRING */
+          supplier_id: string;
+          /** @sqlType DOUBLE */
+          otd_pct: number;
+          /** @sqlType BIGINT */
+          lines: number;
         }>;
       };
   }

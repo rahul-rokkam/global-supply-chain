@@ -47,7 +47,7 @@ function col(t: GenieTable, re: RegExp) {
 
 /** Four-metric supplier scorecard built from Genie's result columns. */
 export function CompareCard({ table }: { table: GenieTable }) {
-  const { setDrawer, sourcing, closeGenie } = useDemo();
+  const { sourcing, closeGenie } = useDemo();
   const nav = useNavigate();
   const ni = col(table, /supplier_name|^supplier$/);
   const metrics: { label: string; re: RegExp; fmt: (v: number) => string; better: 'hi' | 'lo'; max?: number }[] = [
@@ -78,8 +78,8 @@ export function CompareCard({ table }: { table: GenieTable }) {
         })}
       </div>
       <div className="row">
-        <button className="btn primary" onClick={() => { setDrawer('sourcing'); closeGenie(); void nav('/actions'); }} disabled={!!sourcing}>
-          {sourcing ? `✓ ${sourcing.request_id} sent for review` : 'Propose supplier switch →'}
+        <button className="btn primary" onClick={() => { closeGenie(); void nav('/suppliers'); }}>
+          {sourcing ? `✓ ${sourcing.request_id} sent for review` : 'Open supplier analysis →'}
         </button>
         <span className="dim" style={{ fontSize: 11 }}>Meridian data via Open Sharing</span>
       </div>

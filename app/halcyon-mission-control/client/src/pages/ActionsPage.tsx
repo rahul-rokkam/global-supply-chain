@@ -4,7 +4,7 @@ import { useDemo } from '../lib/store';
 
 interface Row { [k: string]: unknown }
 const str = (v: unknown): string => (v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v as string | number | boolean));
-interface Data { transfers: Row[]; sourcing: Row[]; log: Row[] }
+interface Data { transfers: Row[]; sourcing: Row[]; log: Row[]; moves?: Row[] }
 
 export function ActionsPage() {
   const { drawer } = useDemo();
@@ -31,6 +31,7 @@ export function ActionsPage() {
       {err && <div className="card pad" style={{ color: 'var(--bad)' }}>{err}</div>}
       <Section title="Internal transfer orders" table="app.transfer_orders" rows={data?.transfers} cols={['transfer_id', 'created_at', 'from_program', 'to_program', 'part_number', 'quantity', 'approver', 'status']} />
       <Section title="Sourcing change requests" table="app.sourcing_change_requests" rows={data?.sourcing} cols={['request_id', 'created_at', 'part_number', 'from_supplier', 'to_supplier', 'reviewer', 'review_due', 'status']} />
+ <Section title="Order moves" table="app.po_moves" rows={data?.moves} cols={['request_id', 'po_number', 'part_number', 'quantity', 'from_supplier', 'to_supplier', 'status']} />
       <Section title="Audit log" table="app.action_log" rows={data?.log} cols={['created_at', 'actor', 'action', 'reference_id', 'detail']} />
     </div>
   );

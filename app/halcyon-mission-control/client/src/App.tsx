@@ -9,6 +9,7 @@ import { GenieMark, HalcyonMark, Lock } from './components/icons';
 import { MissionControl } from './pages/MissionControl';
 import { InventoryPage } from './pages/InventoryPage';
 import { ActionsPage } from './pages/ActionsPage';
+import { SupplierAnalysisPage } from './pages/SupplierAnalysisPage';
 
 const nav = ({ isActive }: { isActive: boolean }) => `nav-item${isActive ? ' active' : ''}`;
 
@@ -40,6 +41,7 @@ function Layout() {
         <NavLink to="/" end className={nav}>Mission Control {scenario === 'delayed' && <span className="count">1</span>}</NavLink>
         <NavLink to="/inventory" className={nav}>Inventory search</NavLink>
         <NavLink to="/actions" className={nav}>Actions &amp; approvals {drawer && <span className="count" style={{ color: 'var(--accent)' }}>1</span>}</NavLink>
+        <NavLink to="/suppliers" className={nav}>Supplier analysis</NavLink>
         <div className="nav-group">Assist</div>
         <button className="nav-item" onClick={() => openGenie()}><GenieMark size={14} /> Ask Genie</button>
         <div className="rail-foot">
@@ -90,6 +92,7 @@ const router = createBrowserRouter([
       { path: '/', element: <MissionControl /> },
       { path: '/inventory', element: <InventoryPage /> },
       { path: '/actions', element: <ActionsPage /> },
+      { path: '/suppliers', element: <SupplierAnalysisPage /> },
     ],
   },
 ]);

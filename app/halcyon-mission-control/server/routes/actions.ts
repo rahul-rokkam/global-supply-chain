@@ -42,6 +42,18 @@ const DDL = [
      decision_at     TIMESTAMPTZ,
      decision_notes  TEXT
    )`,
+  `CREATE TABLE IF NOT EXISTS app.po_moves (
+     move_id         SERIAL PRIMARY KEY,
+     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+     request_id      TEXT NOT NULL,
+     po_number       TEXT NOT NULL,
+     part_number     TEXT NOT NULL,
+     quantity        INT NOT NULL,
+     from_supplier   TEXT NOT NULL,
+     to_supplier     TEXT NOT NULL,
+     to_part         TEXT,
+     status          TEXT NOT NULL DEFAULT 'pending_review'
+   )`,
   `CREATE TABLE IF NOT EXISTS app.action_log (
      log_id          SERIAL PRIMARY KEY,
      created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -62,6 +74,19 @@ const Transfer = z.object({
   chargeNumber: z.string().optional(),
   justification: z.string().optional(),
   approver: z.string(),
+  requestedBy: z.string().optional(),
+});
+
+const MoveOrders = z.object({
+  programId: z.string(),
+  orders: z.array(z.object({ poNumber: z.string(), partNumber: z.string(), quantity: z.number().int() })).min(1),
+  fromSupplier: z.string(),
+  toSupplier: z.string(),
+  toPart: z.string().optional(),
+  rationale: z.string().optional(),
+  reviewer: z.string(),
+  reviewBoard: z.string(),
+  reviewDue: z.string(),
   requestedBy: z.string().optional(),
 });
 
@@ -98,12 +123,13 @@ export async function setupActionRoutes(appkit: AppKitWithLakebase) {
   appkit.server.extend((app) => {
     app.get('/api/actions', async (_req, res) => {
       try {
-        const [t, s, l] = await Promise.all([
+        const [t, s, l, m] = await Promise.all([
           appkit.lakebase.query('SELECT * FROM app.transfer_orders ORDER BY created_at DESC LIMIT 50'),
           appkit.lakebase.query('SELECT * FROM app.sourcing_change_requests ORDER BY created_at DESC LIMIT 50'),
           appkit.lakebase.query('SELECT * FROM app.action_log ORDER BY created_at DESC LIMIT 100'),
+          appkit.lakebase.query('SELECT * FROM app.po_moves ORDER BY created_at DESC LIMIT 100'),
         ]);
-        res.json({ transfers: t.rows, sourcing: s.rows, log: l.rows });
+        res.json({ transfers: t.rows, sourcing: s.rows, log: l.rows, moves: m.rows });
       } catch (err) {
         res.status(500).json({ error: (err as Error).message });
       }
@@ -153,9 +179,39 @@ export async function setupActionRoutes(appkit: AppKitWithLakebase) {
       }
     });
 
+    // Move open orders to a new supplier: one sourcing change request (human review) + one row per PO.
+    app.post('/api/actions/move-orders', async (req, res) => {
+      const p = MoveOrders.safeParse(req.body);
+      if (!p.success) return void res.status(400).json({ error: p.error.message });
+      const b = p.data;
+      const id = stamp('SCR');
+      const who = actor(req, b.requestedBy);
+      try {
+        const r = await appkit.lakebase.query(
+          `INSERT INTO app.sourcing_change_requests (request_id, requested_by, program_id, part_number, from_supplier, to_supplier, rationale, evidence, reviewer, review_board, review_due)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+          [id, who, b.programId, [...new Set(b.orders.map((o) => o.partNumber))].join(', '), b.fromSupplier, b.toSupplier, b.rationale ?? null,
+            JSON.stringify({ orders: b.orders }), b.reviewer, b.reviewBoard, b.reviewDue],
+        );
+        for (const o of b.orders) {
+          await appkit.lakebase.query(
+            `INSERT INTO app.po_moves (request_id, po_number, part_number, quantity, from_supplier, to_supplier, to_part) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+            [id, o.poNumber, o.partNumber, o.quantity, b.fromSupplier, b.toSupplier, b.toPart ?? null],
+          );
+        }
+        await appkit.lakebase.query(
+          `INSERT INTO app.action_log (actor, action, reference_id, detail) VALUES ($1,$2,$3,$4)`,
+          [who, 'Order move submitted for review', id, `${b.orders.length} PO(s) ${b.fromSupplier} -> ${b.toSupplier}; reviewer ${b.reviewer}`],
+        );
+        res.status(201).json(r.rows[0]);
+      } catch (err) {
+        res.status(500).json({ error: (err as Error).message });
+      }
+    });
+
     app.post('/api/actions/reset', async (_req, res) => {
       try {
-        for (const t of ['app.transfer_orders', 'app.sourcing_change_requests', 'app.action_log']) await appkit.lakebase.query(`DELETE FROM ${t}`);
+        for (const t of ['app.transfer_orders', 'app.sourcing_change_requests', 'app.po_moves', 'app.action_log']) await appkit.lakebase.query(`DELETE FROM ${t}`);
         res.json({ ok: true });
       } catch (err) {
         res.status(500).json({ error: (err as Error).message });
