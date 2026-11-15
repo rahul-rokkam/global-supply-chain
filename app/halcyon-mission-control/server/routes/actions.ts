@@ -1,0 +1,165 @@
+// Lakebase writeback: internal transfer POs, sourcing change requests (human review), action log.
+import { z } from 'zod';
+import type { Application, Request } from 'express';
+
+interface AppKitWithLakebase {
+  lakebase: { query(text: string, params?: unknown[]): Promise<{ rows: Record<string, unknown>[] }> };
+  server: { extend(fn: (app: Application) => void): void };
+}
+
+const DDL = [
+  `CREATE SCHEMA IF NOT EXISTS app`,
+  `CREATE TABLE IF NOT EXISTS app.transfer_orders (
+     transfer_id     TEXT PRIMARY KEY,
+     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+     requested_by    TEXT NOT NULL,
+     from_program    TEXT NOT NULL,
+     to_program      TEXT NOT NULL,
+     part_number     TEXT NOT NULL,
+     supplier_part   TEXT,
+     quantity        INT NOT NULL,
+     need_by         DATE,
+     charge_number   TEXT,
+     justification   TEXT,
+     approver        TEXT NOT NULL,
+     status          TEXT NOT NULL DEFAULT 'pending_donor_approval',
+     replenish_po    BOOLEAN NOT NULL DEFAULT true
+   )`,
+  `CREATE TABLE IF NOT EXISTS app.sourcing_change_requests (
+     request_id      TEXT PRIMARY KEY,
+     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+     requested_by    TEXT NOT NULL,
+     program_id      TEXT NOT NULL,
+     part_number     TEXT NOT NULL,
+     from_supplier   TEXT NOT NULL,
+     to_supplier     TEXT NOT NULL,
+     rationale       TEXT,
+     evidence        JSONB,
+     reviewer        TEXT NOT NULL,
+     review_board    TEXT NOT NULL,
+     review_due      DATE NOT NULL,
+     status          TEXT NOT NULL DEFAULT 'pending_review',
+     decision_at     TIMESTAMPTZ,
+     decision_notes  TEXT
+   )`,
+  `CREATE TABLE IF NOT EXISTS app.action_log (
+     log_id          SERIAL PRIMARY KEY,
+     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+     actor           TEXT NOT NULL,
+     action          TEXT NOT NULL,
+     reference_id    TEXT,
+     detail          TEXT
+   )`,
+];
+
+const Transfer = z.object({
+  fromProgram: z.string(),
+  toProgram: z.string(),
+  partNumber: z.string(),
+  supplierPart: z.string().optional(),
+  quantity: z.number().int().positive(),
+  needBy: z.string().optional(),
+  chargeNumber: z.string().optional(),
+  justification: z.string().optional(),
+  approver: z.string(),
+  requestedBy: z.string().optional(),
+});
+
+const Sourcing = z.object({
+  programId: z.string(),
+  partNumber: z.string(),
+  fromSupplier: z.string(),
+  toSupplier: z.string(),
+  rationale: z.string().optional(),
+  evidence: z.record(z.string(), z.unknown()).optional(),
+  reviewer: z.string(),
+  reviewBoard: z.string(),
+  reviewDue: z.string(),
+  requestedBy: z.string().optional(),
+});
+
+function actor(req: Request, fallback?: string) {
+  return req.header('x-forwarded-email') || fallback || 'alex.morgan@halcyon-defense.example';
+}
+
+function stamp(prefix: string) {
+  // IDs carry the demo's storyline date (2026-12-03), not the wall clock.
+  return `${prefix}-261203-${Math.floor(1000 + Math.random() * 9000)}`;
+}
+
+export async function setupActionRoutes(appkit: AppKitWithLakebase) {
+  try {
+    for (const stmt of DDL) await appkit.lakebase.query(stmt);
+    console.log('[lakebase] app schema ready');
+  } catch (err) {
+    console.warn('[lakebase] setup failed:', (err as Error).message);
+  }
+
+  appkit.server.extend((app) => {
+    app.get('/api/actions', async (_req, res) => {
+      try {
+        const [t, s, l] = await Promise.all([
+          appkit.lakebase.query('SELECT * FROM app.transfer_orders ORDER BY created_at DESC LIMIT 50'),
+          appkit.lakebase.query('SELECT * FROM app.sourcing_change_requests ORDER BY created_at DESC LIMIT 50'),
+          appkit.lakebase.query('SELECT * FROM app.action_log ORDER BY created_at DESC LIMIT 100'),
+        ]);
+        res.json({ transfers: t.rows, sourcing: s.rows, log: l.rows });
+      } catch (err) {
+        res.status(500).json({ error: (err as Error).message });
+      }
+    });
+
+    app.post('/api/actions/transfer', async (req, res) => {
+      const p = Transfer.safeParse(req.body);
+      if (!p.success) return void res.status(400).json({ error: p.error.message });
+      const b = p.data;
+      const id = stamp('ITO');
+      const who = actor(req, b.requestedBy);
+      try {
+        const r = await appkit.lakebase.query(
+          `INSERT INTO app.transfer_orders (transfer_id, requested_by, from_program, to_program, part_number, supplier_part, quantity, need_by, charge_number, justification, approver)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+          [id, who, b.fromProgram, b.toProgram, b.partNumber, b.supplierPart ?? null, b.quantity, b.needBy ?? null, b.chargeNumber ?? null, b.justification ?? null, b.approver],
+        );
+        await appkit.lakebase.query(
+          `INSERT INTO app.action_log (actor, action, reference_id, detail) VALUES ($1,$2,$3,$4)`,
+          [who, 'Internal transfer PO created', id, `${b.quantity}x ${b.partNumber} ${b.fromProgram} -> ${b.toProgram}; routed to ${b.approver}`],
+        );
+        res.status(201).json(r.rows[0]);
+      } catch (err) {
+        res.status(500).json({ error: (err as Error).message });
+      }
+    });
+
+    app.post('/api/actions/sourcing', async (req, res) => {
+      const p = Sourcing.safeParse(req.body);
+      if (!p.success) return void res.status(400).json({ error: p.error.message });
+      const b = p.data;
+      const id = stamp('SCR');
+      const who = actor(req, b.requestedBy);
+      try {
+        const r = await appkit.lakebase.query(
+          `INSERT INTO app.sourcing_change_requests (request_id, requested_by, program_id, part_number, from_supplier, to_supplier, rationale, evidence, reviewer, review_board, review_due)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+          [id, who, b.programId, b.partNumber, b.fromSupplier, b.toSupplier, b.rationale ?? null, JSON.stringify(b.evidence ?? {}), b.reviewer, b.reviewBoard, b.reviewDue],
+        );
+        await appkit.lakebase.query(
+          `INSERT INTO app.action_log (actor, action, reference_id, detail) VALUES ($1,$2,$3,$4)`,
+          [who, 'Preferred-source change submitted for review', id, `${b.partNumber}: ${b.fromSupplier} -> ${b.toSupplier}; reviewer ${b.reviewer} (${b.reviewBoard})`],
+        );
+        res.status(201).json(r.rows[0]);
+      } catch (err) {
+        res.status(500).json({ error: (err as Error).message });
+      }
+    });
+
+    app.post('/api/actions/reset', async (_req, res) => {
+      try {
+        await appkit.lakebase.query('TRUNCATE app.transfer_orders, app.sourcing_change_requests, app.action_log RESTART IDENTITY');
+        res.json({ ok: true });
+      } catch (err) {
+        res.status(500).json({ error: (err as Error).message });
+      }
+    });
+  });
+}

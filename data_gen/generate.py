@@ -499,7 +499,7 @@ for rank, (cpid, cprog, csup, spec_sim, nsn_m, scd_m, qtp_m, ecn_m, txt_sim) in 
 ev = [
     ("NSN cross-reference", True, f"Both part numbers map to NSN {C.NSN}", "DOC-DS-NU30B"),
     ("Source control drawing", True, f"NU-30B built to HDS SCD {C.SCD} Rev C (found in PO 4501-19734 text, not in part master)", "DOC-PO-19734"),
-    ("Datasheet specs (12 attributes)", True, "12 of 12 attributes match; mass within 0.01 kg", "DOC-DS-NU30B"),
+    ("Datasheet specs (12 attributes)", True, "11 of 12 exact; mass within 0.01 kg (0.74 vs 0.75)", "DOC-DS-NU30B"),
     ("Qualification record", True, f"FAIR 25-0412 accepted to {C.QTP}; bias stability 0.041 deg/hr", "DOC-FAI-NU30B"),
     ("Engineering approval", True, f"ECN-24-0319 lists NU-30B as approved second source on SCD {C.SCD}", "DOC-ECN-0319"),
     ("PO text semantic match", True, "'NAV UNIT FOG 3-AXIS' ~ 'IMU, TACTICAL FOG' (similarity 0.91)", "DOC-PO-19734"),
