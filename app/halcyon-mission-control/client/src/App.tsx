@@ -10,11 +10,12 @@ import { MissionControl } from './pages/MissionControl';
 import { InventoryPage } from './pages/InventoryPage';
 import { ActionsPage } from './pages/ActionsPage';
 import { SupplierAnalysisPage } from './pages/SupplierAnalysisPage';
+import { SharePage } from './pages/SharePage';
 
 const nav = ({ isActive }: { isActive: boolean }) => `nav-item${isActive ? ' active' : ''}`;
 
 function Layout() {
-  const { openGenie, resetAll, scenario, sessionKey, drawer } = useDemo();
+  const { openGenie, resetAll, scenario, sessionKey, genieFresh, drawer } = useDemo();
   const [replay, setReplayState] = useState(replayEnabled());
   const [govOpen, setGovOpen] = useState(false);
 
@@ -42,6 +43,7 @@ function Layout() {
         <NavLink to="/inventory" className={nav}>Inventory search</NavLink>
         <NavLink to="/actions" className={nav}>Actions &amp; approvals {drawer && <span className="count" style={{ color: 'var(--accent)' }}>1</span>}</NavLink>
         <NavLink to="/suppliers" className={nav}>Supplier analysis</NavLink>
+        <NavLink to="/share" className={nav}>Share with program office</NavLink>
         <div className="nav-group">Assist</div>
         <button className="nav-item" onClick={() => openGenie()}><GenieMark size={14} /> Ask Genie</button>
         <div className="rail-foot">
@@ -78,7 +80,8 @@ function Layout() {
           </div>
         )}
         <main className="content"><Outlet /></main>
-        <GeniePanel key={sessionKey} />
+        {/* Remounting starts a new conversation: on reset, or when a caller asks for a fresh one. */}
+        <GeniePanel key={`${sessionKey}-${genieFresh}`} />
       </div>
       <DocViewer />
     </div>
@@ -93,6 +96,7 @@ const router = createBrowserRouter([
       { path: '/inventory', element: <InventoryPage /> },
       { path: '/actions', element: <ActionsPage /> },
       { path: '/suppliers', element: <SupplierAnalysisPage /> },
+      { path: '/share', element: <SharePage /> },
     ],
   },
 ]);

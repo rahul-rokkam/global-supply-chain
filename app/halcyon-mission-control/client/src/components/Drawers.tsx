@@ -33,7 +33,7 @@ function LakebaseReceipt({ id, table, lines }: { id: string; table: string; line
   );
 }
 
-export function TransferAction({ onWritten }: { onWritten: () => void }) {
+export function TransferAction({ onWritten }: { onWritten: (row: TransferRecord) => void }) {
   const { setDrawer, transfer, setTransfer, setScenario } = useDemo();
   const nav = useNavigate();
   const inv = useAnalyticsQuery('donor_inventory', {});
@@ -53,7 +53,7 @@ export function TransferAction({ onWritten }: { onWritten: () => void }) {
       if (!r.ok) throw new Error(j.error ?? 'Write failed');
       setTransfer(j);
       setScenario('recovered');
-      onWritten();
+      onWritten(j);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
 
@@ -76,7 +76,7 @@ export function TransferAction({ onWritten }: { onWritten: () => void }) {
   );
 }
 
-export function SourcingAction({ onWritten }: { onWritten: () => void }) {
+export function SourcingAction({ onWritten }: { onWritten: (row: SourcingRecord) => void }) {
   const { setDrawer, sourcing, setSourcing } = useDemo();
   const [rationale] = useState('Corvane OTD fell from 88% to 53% over the last 12 months, with 7 quality escapes and Meridian financial stress class 4 (deteriorating). Brightwater: 98% OTD, 1 escape, class 1, supports 4 HDS programs, and NU-30B is already approved on SCD 7731-IMU-04.');
   const [busy, setBusy] = useState(false);
@@ -91,7 +91,7 @@ export function SourcingAction({ onWritten }: { onWritten: () => void }) {
       const j = (await r.json()) as SourcingRecord & { error?: string };
       if (!r.ok) throw new Error(j.error ?? 'Write failed');
       setSourcing(j);
-      onWritten();
+      onWritten(j);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
 
@@ -149,6 +149,49 @@ export function DocViewer() {
               </tbody>
             </table>
             <div className="dim" style={{ fontSize: 12, padding: 8 }}>11 of 12 specs match exactly</div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+const NOTICE_PDF = 'docs/Corvane_Delay_Notice_4501-22817.pdf';
+
+/** The supplier's 1-page delay notice (PDF in the UC volume) beside the fields AI extracted from it. */
+export function NoticeViewer({ onClose }: { onClose: () => void }) {
+  const { data } = useAnalyticsQuery('inbox', {});
+  const e = data?.find((r) => r.priority === 'Critical');
+  const src = '/api/files/files/raw?path=' + encodeURIComponent(NOTICE_PDF);
+  const rows: [string, string][] = e ? [
+    ['PO', String(e.x_po_number)],
+    ['Part', String(e.x_part_number)],
+    ['Ship date', `${String(e.x_original_date)} → ${String(e.x_revised_date)}`],
+    ['Delay', `${Math.round(Number(e.x_delay_days))} days`],
+    ['Root cause', String(e.x_root_cause)],
+    ['Expedite', String(e.x_expedite_possible)],
+  ] : [];
+  return (
+    <>
+      <div className="dr-scrim" style={{ zIndex: 60 }} onClick={onClose} />
+      <div className="docv" role="dialog" aria-label="Supplier delay notice">
+        <iframe src={src} title="Corvane supplier delay notice" />
+        <div className="docv-side">
+          <div className="dr-hd row" style={{ justifyContent: 'space-between' }}>
+            <div>
+              <div className="eyebrow accent">Read by AI · ai_extract</div>
+              <div style={{ fontSize: 15, fontWeight: 650, marginTop: 4 }}>Corvane delay notice</div>
+            </div>
+            <div className="row" style={{ gap: 6 }}>
+              <a className="btn ghost" href={src} target="_blank" rel="noreferrer">Open in new tab ↗</a>
+              <button className="btn ghost" onClick={onClose} aria-label="Close">✕</button>
+            </div>
+          </div>
+          <div style={{ overflowY: 'auto', padding: '6px 10px' }}>
+            <table className="table">
+              <tbody>{rows.map(([k, v]) => <tr key={k}><td className="muted" style={{ width: 110 }}>{k}</td><td className={k === 'Ship date' || k === 'PO' ? 'mono' : ''}>{v}</td></tr>)}</tbody>
+            </table>
+            {e && <div className="dim" style={{ fontSize: 12, padding: 8 }}>Confidence {Math.round(Number(e.x_confidence) * 100)}% · source /Volumes/rahul_rokkam/halcyon_scm/raw/{NOTICE_PDF}</div>}
           </div>
         </div>
       </div>

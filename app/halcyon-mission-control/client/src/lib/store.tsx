@@ -7,7 +7,9 @@ export interface SourcingRecord { request_id: string; created_at: string; review
 interface Demo {
   genieOpen: boolean;
   draft: string;
-  openGenie: (draft?: string) => void;
+  openGenie: (draft?: string, opts?: { fresh?: boolean }) => void;
+  /** Bumped when a caller asks for a fresh Genie conversation. */
+  genieFresh: number;
   closeGenie: () => void;
   setDraft: (s: string) => void;
   scenario: Scenario;
@@ -35,8 +37,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState<'transfer' | 'sourcing' | null>(null);
   const [docOpen, setDocOpen] = useState(false);
   const [sessionKey, setSessionKey] = useState(0);
+  const [genieFresh, setGenieFresh] = useState(0);
 
-  const openGenie = useCallback((d?: string) => {
+  const openGenie = useCallback((d?: string, opts?: { fresh?: boolean }) => {
+    if (opts?.fresh) setGenieFresh((n) => n + 1);
     if (d !== undefined) setDraft(d);
     setGenieOpen(true);
   }, []);
@@ -53,8 +57,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ genieOpen, draft, openGenie, closeGenie, setDraft, scenario, setScenario, transfer, setTransfer, sourcing, setSourcing, drawer, setDrawer, docOpen, setDocOpen, sessionKey, resetAll }),
-    [genieOpen, draft, openGenie, closeGenie, scenario, transfer, sourcing, drawer, docOpen, sessionKey, resetAll],
+    () => ({ genieOpen, genieFresh, draft, openGenie, closeGenie, setDraft, scenario, setScenario, transfer, setTransfer, sourcing, setSourcing, drawer, setDrawer, docOpen, setDocOpen, sessionKey, resetAll }),
+    [genieOpen, genieFresh, draft, openGenie, closeGenie, scenario, transfer, sourcing, drawer, docOpen, sessionKey, resetAll],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

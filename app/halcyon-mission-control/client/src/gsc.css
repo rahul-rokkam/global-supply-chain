@@ -181,8 +181,9 @@ body.gsc { margin: 0; background: var(--bg); color: var(--fg); font-family: var(
 .answer .sec { border-top: 1px solid var(--card-bd); padding: 12px 16px; }
 .answer .trust { border-top: 1px solid var(--card-bd); padding: 8px 16px; font-size: 10.5px; color: var(--dim); display: flex; gap: 8px; align-items: center; }
 .sqlbox { margin-top: 8px; background: #0b0e12; border: 1px solid var(--card-bd); border-radius: 4px; padding: 10px; font-family: var(--mono); font-size: 11px; color: #9fb3c4; white-space: pre-wrap; max-height: 220px; overflow: auto; }
-.gp-in { padding: 12px 16px; border-top: 1px solid var(--chrome-bd); display: flex; gap: 8px; }
-.gp-in textarea { flex: 1; resize: none; height: 44px; background: var(--field); border: 1px solid var(--field-bd); color: var(--fg); border-radius: 6px; padding: 11px 12px; font-family: inherit; font-size: 13px; outline: none; }
+.gp-in { padding: 12px 16px; border-top: 1px solid var(--chrome-bd); display: flex; gap: 8px; align-items: flex-end; }
+.gp-in textarea { flex: 1; resize: none; min-height: 46px; max-height: 180px; overflow-y: auto; background: var(--field); border: 1px solid var(--field-bd); color: var(--fg); border-radius: 6px; padding: 12px 14px; font-family: inherit; font-size: 14.5px; line-height: 1.45; outline: none; }
+.gp-in .btn { height: 46px; }
 .gp-in textarea:focus { border-color: var(--accent-bd); }
 .gov-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 18px; border-bottom: 1px solid var(--chrome-bd); background: #0f1318; font-size: 10.5px; color: var(--muted); }
 
@@ -212,3 +213,29 @@ body.gsc { margin: 0; background: var(--bg); color: var(--fg); font-family: var(
 .subq .tb { display: none; }
 .gov-bar { gap: 8px; }
 .answer .txt { font-size: 14px; }
+
+/* ---------- Genie: glossary & metrics popup ---------- */
+.kp-scrim { position: fixed; top: 0; right: 0; bottom: 0; width: min(780px, 52%); z-index: 45; background: rgba(6,9,12,.62); display: grid; place-items: center; padding: 24px; animation: fade .15s; }
+.kp { width: 100%; max-height: 100%; display: flex; flex-direction: column; background: #121820; border: 1px solid var(--accent-bd); border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.kp-hd { display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 16px; border-bottom: 1px solid var(--card-bd); }
+.kp-title { font-size: 16px; font-weight: 650; margin-top: 4px; }
+.kp-body { overflow-y: auto; padding: 4px 16px 12px; }
+.kp-sec { padding: 12px 0; border-bottom: 1px solid var(--card-bd); display: flex; flex-direction: column; gap: 8px; }
+.kp-sec:last-child { border-bottom: 0; }
+.kp-term { display: grid; grid-template-columns: 170px 1fr; gap: 2px 12px; font-size: 12.5px; }
+.kp-term > :nth-child(3) { grid-column: 2; font-size: 11px; }
+.kp-mv { background: var(--card); border: 1px solid var(--card-bd); border-radius: 6px; padding: 10px 12px; }
+.kp-measure { display: grid; grid-template-columns: 170px 1fr; gap: 12px; font-size: 11.5px; margin-top: 6px; }
+.kp-ft { display: flex; gap: 6px; align-items: center; padding: 9px 16px; border-top: 1px solid var(--card-bd); font-size: 11px; color: var(--dim); }
+
+/* ---------- share with program office ---------- */
+.share-opt { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--card-bd); border-radius: 6px; cursor: pointer; }
+.share-opt.on { border-color: var(--accent-bd); background: var(--accent-soft); }
+.share-opt input { margin-top: 3px; accent-color: var(--accent); width: 15px; height: 15px; }
+.share-opt.locked { cursor: default; opacity: .7; border-style: dashed; }
+.share-opt.locked svg { margin-top: 3px; }
+.share-prev { padding: 10px 12px; border-left: 2px solid var(--accent-bd); background: #0f1419; border-radius: 0 6px 6px 0; }
+.seg { display: inline-flex; border: 1px solid var(--field-bd); border-radius: 5px; overflow: hidden; }
+.seg button { background: transparent; color: var(--fg-2); border: 0; padding: 5px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--field-bd); }
+.seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }

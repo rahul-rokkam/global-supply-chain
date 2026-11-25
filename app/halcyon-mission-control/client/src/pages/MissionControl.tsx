@@ -1,19 +1,19 @@
 import { useAnalyticsQuery } from '@databricks/appkit-ui/react';
-import { AWARD_DATE, DEMO_TODAY, SAMPLE_QUESTIONS } from '../lib/demo';
+import { useState } from 'react';
+import { NoticeViewer } from '../components/Drawers';
+import { AWARD_DATE, DEMO_TODAY, LOT1_DUE as DUE, LOT1_PROJECTED as PROJ, SAMPLE_QUESTIONS } from '../lib/demo';
 import { useDemo, type Scenario } from '../lib/store';
 import { GenieMark } from '../components/icons';
 
 const DAY = 86400000;
 const days = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / DAY);
-const DUE = new Date('2027-01-29T12:00:00');
 const START = new Date('2026-12-01T12:00:00');
 const END = new Date('2027-03-01T12:00:00');
-const PROJ: Record<Scenario, Date> = { baseline: new Date('2027-01-06T12:00:00'), delayed: new Date('2027-02-17T12:00:00'), recovered: new Date('2026-12-28T12:00:00') };
 const pct = (d: Date) => ((d.getTime() - START.getTime()) / (END.getTime() - START.getTime())) * 100;
 
 const BRIEF: Record<Scenario, { title: string; lede: string }> = {
   baseline: {
-    title: 'Lot 1 is on track for the GPI downselect',
+    title: 'Lot 1 is on track for source selection',
     lede: 'Six interceptors due for flight qualification on 29 January.',
   },
   delayed: {
@@ -81,6 +81,7 @@ function Tracker({ scenario }: { scenario: Scenario }) {
 function Inbox({ onInvestigate, hidden }: { onInvestigate: () => void; hidden: boolean }) {
   const { data, loading } = useAnalyticsQuery('inbox', {});
   const hero = data?.find((e) => e.priority === 'Critical');
+  const [pdfOpen, setPdfOpen] = useState(false);
   if (hidden) return null;
   return (
     <div className="card bar-bad" style={{ padding: '20px 24px' }}>
@@ -96,9 +97,13 @@ function Inbox({ onInvestigate, hidden }: { onInvestigate: () => void; hidden: b
               <span className="muted">Source <b style={{ color: 'var(--fg)' }}>single</b></span>
             </div>
           </div>
-          <button className="genie-btn" style={{ fontSize: 14, padding: '11px 16px' }} onClick={onInvestigate}><GenieMark size={16} /> Investigate with Genie →</button>
+          <div className="row" style={{ gap: 10 }}>
+            <button className="btn" style={{ fontSize: 14, padding: '11px 16px' }} onClick={() => setPdfOpen(true)}>📄 Open PDF</button>
+            <button className="genie-btn" style={{ fontSize: 14, padding: '11px 16px' }} onClick={onInvestigate}><GenieMark size={16} /> Investigate with Genie →</button>
+          </div>
         </div>
       )}
+      {pdfOpen && <NoticeViewer onClose={() => setPdfOpen(false)} />}
     </div>
   );
 }

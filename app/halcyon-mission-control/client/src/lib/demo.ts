@@ -122,3 +122,7 @@ export const SAMPLE_QUESTIONS: Record<Exclude<Intent, 'generic'>, string> = {
 
 export const DEMO_TODAY = new Date('2026-12-03T09:00:00');
 export const AWARD_DATE = new Date('2027-01-18T12:00:00');
+
+export const LOT1_DUE = new Date('2027-01-29T12:00:00');
+/** Projected Lot 1 completion per scenario (matches milestone_impact). */
+export const LOT1_PROJECTED = { baseline: new Date('2027-01-06T12:00:00'), delayed: new Date('2027-02-17T12:00:00'), recovered: new Date('2026-12-28T12:00:00') } as const;

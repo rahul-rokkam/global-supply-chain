@@ -36,7 +36,7 @@ export function InventoryPage() {
             <div style={{ padding: '34px 20px', textAlign: 'center' }}>
               <div className="kpi-val" style={{ color: 'var(--muted)' }}>0</div>
               <div style={{ fontSize: 16, fontWeight: 600, marginTop: 6 }}>No matches in any program</div>
-              <button className="genie-btn" style={{ marginTop: 18, fontSize: 14, padding: '11px 16px' }} onClick={() => openGenie(SAMPLE_QUESTIONS.equivalents)}><GenieMark size={16} /> Broaden search with Genie →</button>
+              <button className="genie-btn" style={{ marginTop: 18, fontSize: 14, padding: '11px 16px' }} onClick={() => openGenie(SAMPLE_QUESTIONS.equivalents, { fresh: true })}><GenieMark size={16} /> Broaden search with Genie →</button>
             </div>
           )}
           {!loading && data && data.length > 0 && (

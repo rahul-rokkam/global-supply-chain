@@ -1,4 +1,4 @@
-// Lakebase writeback: internal transfer POs, sourcing change requests (human review), action log.
+// Lakebase writeback: internal transfer POs, sourcing change requests (human review), Open Sharing grants, action log.
 import { z } from 'zod';
 import type { Application, Request } from 'express';
 
@@ -54,6 +54,19 @@ const DDL = [
      to_part         TEXT,
      status          TEXT NOT NULL DEFAULT 'pending_review'
    )`,
+  `CREATE TABLE IF NOT EXISTS app.data_shares (
+     share_id        TEXT PRIMARY KEY,
+     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+     shared_by       TEXT NOT NULL,
+     program_id      TEXT NOT NULL,
+     recipient       TEXT NOT NULL,
+     items           TEXT NOT NULL,
+     mode            TEXT NOT NULL,
+     expires_on      DATE NOT NULL,
+     note            TEXT,
+     status          TEXT NOT NULL DEFAULT 'active',
+     revoked_at      TIMESTAMPTZ
+   )`,
   `CREATE TABLE IF NOT EXISTS app.action_log (
      log_id          SERIAL PRIMARY KEY,
      created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -103,6 +116,16 @@ const Sourcing = z.object({
   requestedBy: z.string().optional(),
 });
 
+const Share = z.object({
+  programId: z.string(),
+  recipient: z.string(),
+  items: z.array(z.string()).min(1),
+  mode: z.enum(['live', 'snapshot']),
+  expiresOn: z.string(),
+  note: z.string().optional(),
+  sharedBy: z.string().optional(),
+});
+
 function actor(req: Request, fallback?: string) {
   return req.header('x-forwarded-email') || fallback || 'alex.morgan@halcyon-defense.example';
 }
@@ -123,13 +146,14 @@ export async function setupActionRoutes(appkit: AppKitWithLakebase) {
   appkit.server.extend((app) => {
     app.get('/api/actions', async (_req, res) => {
       try {
-        const [t, s, l, m] = await Promise.all([
+        const [t, s, l, m, sh] = await Promise.all([
           appkit.lakebase.query('SELECT * FROM app.transfer_orders ORDER BY created_at DESC LIMIT 50'),
           appkit.lakebase.query('SELECT * FROM app.sourcing_change_requests ORDER BY created_at DESC LIMIT 50'),
           appkit.lakebase.query('SELECT * FROM app.action_log ORDER BY created_at DESC LIMIT 100'),
           appkit.lakebase.query('SELECT * FROM app.po_moves ORDER BY created_at DESC LIMIT 100'),
+          appkit.lakebase.query('SELECT * FROM app.data_shares ORDER BY created_at DESC LIMIT 50'),
         ]);
-        res.json({ transfers: t.rows, sourcing: s.rows, log: l.rows, moves: m.rows });
+        res.json({ transfers: t.rows, sourcing: s.rows, log: l.rows, moves: m.rows, shares: sh.rows });
       } catch (err) {
         res.status(500).json({ error: (err as Error).message });
       }
@@ -209,9 +233,50 @@ export async function setupActionRoutes(appkit: AppKitWithLakebase) {
       }
     });
 
+    // Open Sharing: grant the program office read access to the chosen data products.
+    app.post('/api/actions/share', async (req, res) => {
+      const p = Share.safeParse(req.body);
+      if (!p.success) return void res.status(400).json({ error: p.error.message });
+      const b = p.data;
+      const id = stamp('OSH');
+      const who = actor(req, b.sharedBy);
+      try {
+        const r = await appkit.lakebase.query(
+          `INSERT INTO app.data_shares (share_id, shared_by, program_id, recipient, items, mode, expires_on, note)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+          [id, who, b.programId, b.recipient, b.items.join('; '), b.mode, b.expiresOn, b.note ?? null],
+        );
+        await appkit.lakebase.query(
+          `INSERT INTO app.action_log (actor, action, reference_id, detail) VALUES ($1,$2,$3,$4)`,
+          [who, 'Delivery progress shared (Open Sharing)', id, `${b.items.length} items to ${b.recipient}; ${b.mode}; expires ${b.expiresOn}`],
+        );
+        res.status(201).json(r.rows[0]);
+      } catch (err) {
+        res.status(500).json({ error: (err as Error).message });
+      }
+    });
+
+    app.post('/api/actions/share/:id/revoke', async (req, res) => {
+      const who = actor(req);
+      try {
+        const r = await appkit.lakebase.query(
+          `UPDATE app.data_shares SET status = 'revoked', revoked_at = NOW() WHERE share_id = $1 RETURNING *`,
+          [req.params.id],
+        );
+        if (r.rows.length === 0) return void res.status(404).json({ error: 'Share not found' });
+        await appkit.lakebase.query(
+          `INSERT INTO app.action_log (actor, action, reference_id, detail) VALUES ($1,$2,$3,$4)`,
+          [who, 'Share revoked', req.params.id, 'Recipient access removed'],
+        );
+        res.json(r.rows[0]);
+      } catch (err) {
+        res.status(500).json({ error: (err as Error).message });
+      }
+    });
+
     app.post('/api/actions/reset', async (_req, res) => {
       try {
-        for (const t of ['app.transfer_orders', 'app.sourcing_change_requests', 'app.po_moves', 'app.action_log']) await appkit.lakebase.query(`DELETE FROM ${t}`);
+        for (const t of ['app.transfer_orders', 'app.sourcing_change_requests', 'app.po_moves', 'app.data_shares', 'app.action_log']) await appkit.lakebase.query(`DELETE FROM ${t}`);
         res.json({ ok: true });
       } catch (err) {
         res.status(500).json({ error: (err as Error).message });

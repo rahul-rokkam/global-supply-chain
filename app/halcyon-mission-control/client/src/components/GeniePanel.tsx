@@ -7,6 +7,7 @@ import { useDemo } from '../lib/store';
 import { OntologyGraph } from './OntologyGraph';
 import { MatchCard, CompareCard } from './ActionCards';
 import { GenieMark, Lock } from './icons';
+import { knowledgeFor, SCHEMA } from '../lib/knowledge';
 
 interface Run { id: number; question: string; intent: Intent }
 
@@ -16,6 +17,7 @@ export function GeniePanel() {
   const [busy, setBusy] = useState(false);
   const conv = useRef<string | undefined>(undefined);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
 
   const submit = () => {
@@ -27,6 +29,14 @@ export function GeniePanel() {
   };
 
   const newInvestigation = () => { setRuns([]); conv.current = undefined; setBusy(false); };
+
+  // Grow the input to fit the question so a pre-filled prompt is fully readable.
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight + 2, 180)}px`;
+  }, [draft, busy, genieOpen]);
 
   // Stay mounted while closed so finished questions are kept, not re-asked on reopen.
   return (
@@ -55,7 +65,7 @@ export function GeniePanel() {
           ))}
         </div>
         <div className="gp-in">
-          <textarea value={busy ? '' : draft} placeholder={busy ? 'Genie is investigating…' : 'Ask Genie…'} disabled={busy}
+          <textarea ref={inputRef} rows={1} value={busy ? '' : draft} placeholder={busy ? 'Genie is investigating…' : 'Ask Genie…'} disabled={busy}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }} autoFocus />
           {busy ? <button className="btn" onClick={() => setBusy(false)}>Stop</button>
@@ -82,6 +92,7 @@ function RunView({ run, conv, scrollRef, onDone }: { run: Run; conv: React.Mutab
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState('Submitted');
   const [expanded, setExpanded] = useState(false);
+  const [knowOpen, setKnowOpen] = useState(false);
   const doneRef = useRef(false);
 
   // ask Genie (or replay a rehearsal recording)
@@ -157,7 +168,10 @@ function RunView({ run, conv, scrollRef, onDone }: { run: Run; conv: React.Mutab
           {phase === 'done' ? <span className="ic-done">✓</span> : <span className="spin" />}
           {header}
           {(phase === 'query' || phase === 'synth' || phase === 'done') && <span className="meta">{nQueries} queries · {nQueries + 3} tables{phase !== 'done' ? ` · ${status.toLowerCase().replace(/_/g, ' ')}` : ''}</span>}
-          {phase === 'done' && <button className="btn ghost" style={{ marginLeft: 'auto', padding: '3px 8px', fontSize: 11 }} onClick={() => setExpanded((x) => !x)}>{expanded ? 'Collapse trace' : 'Show trace'}</button>}
+          {phase === 'done' && <>
+            <button className="btn ghost" style={{ marginLeft: 'auto', padding: '3px 8px', fontSize: 11 }} onClick={() => setKnowOpen(true)}>📖 Glossary &amp; metrics</button>
+            <button className="btn ghost" style={{ padding: '3px 8px', fontSize: 11 }} onClick={() => setExpanded((x) => !x)}>{expanded ? 'Collapse trace' : 'Show trace'}</button>
+          </>}
         </div>
         {!(phase === 'done' && !expanded) && <div className="steps">
           <Step state={state('interpret', ORDER)} label="Interpreting program question">
@@ -193,7 +207,65 @@ function RunView({ run, conv, scrollRef, onDone }: { run: Run; conv: React.Mutab
       </div>
       {error && <div className="answer"><div className="txt" style={{ color: 'var(--bad)' }}>{error}</div></div>}
       {finished && result && <Answer run={run} result={result} />}
+      {knowOpen && <KnowledgePopup run={run} sql={(result?.queries ?? []).map((q) => q.sql ?? '')} onClose={() => setKnowOpen(false)} />}
     </>
+  );
+}
+
+// Business glossary, metric views and table metadata behind one answer (see lib/knowledge.ts).
+function KnowledgePopup({ run, sql, onClose }: { run: Run; sql: string[]; onClose: () => void }) {
+  const k = knowledgeFor(run.question, run.intent, sql);
+  return (
+    <div className="kp-scrim" onClick={onClose}>
+      <div className="kp" role="dialog" aria-label="Glossary and metrics used" onClick={(e) => e.stopPropagation()}>
+        <div className="kp-hd">
+          <div>
+            <div className="eyebrow accent">Why you can trust this answer</div>
+            <div className="kp-title">Genie used your business language</div>
+          </div>
+          <button className="btn ghost" onClick={onClose} aria-label="Close">✕</button>
+        </div>
+        <div className="kp-body">
+          <div className="kp-sec">
+            <div className="eyebrow">Your terms → governed definitions · business glossary</div>
+            {k.terms.map((t) => (
+              <div key={t.term} className="kp-term">
+                <b>{t.term}</b>
+                <span className="muted">{t.definition}</span>
+                <span className="mono dim">↳ {t.mapsTo}</span>
+              </div>
+            ))}
+          </div>
+          {k.views.length > 0 && <div className="kp-sec">
+            <div className="eyebrow">Metric views · one definition everyone uses</div>
+            {k.views.map((v) => (
+              <div key={v.name} className="kp-mv">
+                <div className="row" style={{ justifyContent: 'space-between' }}>
+                  <span className="mono" style={{ fontSize: 12 }}>{SCHEMA}.{v.name}</span>
+                  <span className="badge ok">✓ Certified</span>
+                </div>
+                {v.measures.map((m) => <div key={m.name} className="kp-measure"><span className="mono">{m.name}</span><span className="mono dim">{m.expr}</span></div>)}
+                <div className="dim" style={{ fontSize: 11, marginTop: 4 }}>By {v.dimensions.join(' · ')} · owner {v.owner}</div>
+              </div>
+            ))}
+          </div>}
+          <div className="kp-sec">
+            <div className="eyebrow">{k.tablesFromSql ? 'Tables in the SQL Genie ran' : 'Tables in scope'} · Unity Catalog metadata</div>
+            {k.tables.map((t) => (
+              <div key={t.name} className="kp-term">
+                <span className="mono" style={{ fontSize: 12 }}>{t.name}</span>
+                <span className="muted">{t.comment}</span>
+                <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <span className="dim" style={{ fontSize: 11 }}>owner {t.owner}</span>
+                  {t.tags.map((g) => <span key={g} className={`badge ${g === 'certified' ? 'ok' : ''}`}>{g}</span>)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="kp-ft"><Lock /> Definitions from the Unity Catalog business glossary and metric views, read with your permissions.</div>
+      </div>
+    </div>
   );
 }
 

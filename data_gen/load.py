@@ -40,6 +40,8 @@ if __name__ == "__main__":
             w.files.upload(f"{C.VOLUME_PATH}/stage/{name}.parquet", f, overwrite=True)
     with open(ROOT / "assets" / "Brightwater_NU-30B_Datasheet.pdf", "rb") as f:
         w.files.upload(f"{C.VOLUME_PATH}/docs/Brightwater_NU-30B_Datasheet.pdf", f, overwrite=True)
+    with open(ROOT / "assets" / "Corvane_Delay_Notice_4501-22817.pdf", "rb") as f:
+        w.files.upload(f"{C.VOLUME_PATH}/docs/Corvane_Delay_Notice_4501-22817.pdf", f, overwrite=True)
     print("uploaded")
 
     for name, comment in comments.items():
