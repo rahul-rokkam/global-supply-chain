@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { DemoProvider, useDemo } from './lib/store';
 import { PERSONA, POLICIES } from './lib/governance';
 import { replayEnabled, setReplay } from './lib/genie';
+import { sessionSince } from './lib/session';
 import { GeniePanel } from './components/GeniePanel';
 import { DocViewer } from './components/Drawers';
 import { GenieMark, HalcyonMark, Lock } from './components/icons';
@@ -102,7 +103,7 @@ const router = createBrowserRouter([
 ]);
 
 export default function App() {
-  useEffect(() => { document.body.classList.add('gsc'); }, []);
+  useEffect(() => { document.body.classList.add('gsc'); void sessionSince().catch(() => undefined); }, []);
   return (
     <DemoProvider>
       <RouterProvider router={router} />

@@ -144,14 +144,28 @@ export async function setupActionRoutes(appkit: AppKitWithLakebase) {
   }
 
   appkit.server.extend((app) => {
-    app.get('/api/actions', async (_req, res) => {
+    // Database clock, so a browser session can show only the records it created (see ?since=).
+    app.get('/api/actions/now', async (_req, res) => {
+      try {
+        const r = await appkit.lakebase.query('SELECT NOW() AS now');
+        res.json({ now: r.rows[0].now });
+      } catch (err) {
+        res.status(500).json({ error: (err as Error).message });
+      }
+    });
+
+    app.get('/api/actions', async (req, res) => {
+      // Optional ?since=<timestamp>: only rows created at or after it. Without it, everything.
+      const since = typeof req.query.since === 'string' && !Number.isNaN(Date.parse(req.query.since)) ? req.query.since : '-infinity';
+      const q = (table: string, limit: number) =>
+        appkit.lakebase.query(`SELECT * FROM ${table} WHERE created_at >= $1::timestamptz ORDER BY created_at DESC LIMIT ${limit}`, [since]);
       try {
         const [t, s, l, m, sh] = await Promise.all([
-          appkit.lakebase.query('SELECT * FROM app.transfer_orders ORDER BY created_at DESC LIMIT 50'),
-          appkit.lakebase.query('SELECT * FROM app.sourcing_change_requests ORDER BY created_at DESC LIMIT 50'),
-          appkit.lakebase.query('SELECT * FROM app.action_log ORDER BY created_at DESC LIMIT 100'),
-          appkit.lakebase.query('SELECT * FROM app.po_moves ORDER BY created_at DESC LIMIT 100'),
-          appkit.lakebase.query('SELECT * FROM app.data_shares ORDER BY created_at DESC LIMIT 50'),
+          q('app.transfer_orders', 50),
+          q('app.sourcing_change_requests', 50),
+          q('app.action_log', 100),
+          q('app.po_moves', 100),
+          q('app.data_shares', 50),
         ]);
         res.json({ transfers: t.rows, sourcing: s.rows, log: l.rows, moves: m.rows, shares: sh.rows });
       } catch (err) {

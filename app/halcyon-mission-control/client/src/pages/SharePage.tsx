@@ -3,6 +3,7 @@ import { LOT1_DUE, LOT1_PROJECTED } from '../lib/demo';
 import { PERSONA } from '../lib/governance';
 import { useDemo } from '../lib/store';
 import { Lock } from '../components/icons';
+import { actionsUrl } from '../lib/session';
 
 // Share Lot 1 delivery progress with the government program office through Open Sharing.
 // The grant is written to Lakebase (app.data_shares); the share itself is illustrative.
@@ -41,9 +42,9 @@ export function SharePage() {
   const [err, setErr] = useState<string | null>(null);
   const [share, setShare] = useState<ShareRow | null>(null);
 
-  // Show the share that is already active, if any.
+  // Show a share made earlier in this session, if any.
   useEffect(() => {
-    void fetch('/api/actions').then(async (r) => {
+    void actionsUrl().then((u) => fetch(u)).then(async (r) => {
       const j = (await r.json()) as { shares?: ShareRow[] };
       const active = j.shares?.find((s) => s.status === 'active');
       if (active) setShare(active);
