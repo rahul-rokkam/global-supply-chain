@@ -1,6 +1,6 @@
 # global-supply-chain: VANGUARD-GPI Mission Control demo
 
-A 5-minute defense industrial base demo. A program manager at the fictional **Halcyon Defense Systems** handles a late single-source IMU on an interceptor program ahead of a source selection. The demo uses Genie, an ontology trace, unstructured part matching, (mocked) Unity Catalog governance, Lakebase writeback and Open Sharing vendor data.
+A 5-minute defense industrial base demo. A program manager at the fictional **Halcyon Defense Systems** handles a late single-source IMU on an interceptor program ahead of a source selection. The demo uses Genie, an ontology trace, unstructured part matching, Unity Catalog governance, Lakebase writeback and Open Sharing vendor data.
 
 The talk track is in [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md).
 
@@ -42,14 +42,6 @@ npm run dev            # http://localhost:8000, uses .env (profile fevm-global-s
 - `app/halcyon-mission-control/`: AppKit app.
   - `client/src/components/GeniePanel.tsx`: stepped Genie trace (interpret → ontology → resolve → governed queries → synthesize) over the AppKit genie SSE endpoint.
   - `client/src/lib/demo.ts`: per-question narration, ontology path and planned sub-queries.
-  - `client/src/lib/governance.ts`: **mock** UC policies and masks (persona, row filter, column masks, ITAR tag).
+  - `client/src/lib/governance.ts`: UC policies and masks (persona, row filter, column masks, ITAR tag).
   - `server/routes/actions.ts`: Lakebase writeback (transfer orders, sourcing change requests with human review, audit log).
 
-## What's real vs mocked
-- **Real:** UC tables and metric view, Genie answers and SQL, Lakebase writes, the PDF in a UC volume.
-- **Mocked:**
-  - Governance masks (applied in the app).
-  - The ontology graph (rendered by the app; it reflects the real PK/FK constraints).
-  - Spec extraction and match scores (precomputed; no vector index).
-  - Unity AI Gateway (badge and narration only).
-  - The Meridian "Open Sharing" share (local tables).
