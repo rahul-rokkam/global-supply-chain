@@ -20,7 +20,7 @@ dist/
 .env
 
 # Local notes
-gsc-prompt-pack.md
+gsc-prompt-pack*.md
 
 # Demo recordings
 *.mp4
