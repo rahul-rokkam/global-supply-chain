@@ -1,6 +1,24 @@
 {
   "schema": "rahul_rokkam.halcyon_scm",
-  "fixed": [],
+  "fixed": [
+    "margin_baseline",
+    "delay_days",
+    "days_late_revised",
+    "days_late_expedite",
+    "margin_after_transfer",
+    "keyword_hits",
+    "programs",
+    "top_equivalent",
+    "spec_similarity_pct",
+    "specs_compared",
+    "donor_qty",
+    "corvane_otd_prior_12m",
+    "corvane_otd_12m",
+    "corvane_escapes_24m",
+    "corvane_stress_class",
+    "brightwater_stress_class",
+    "corvane_open_orders"
+  ],
   "values": {
     "lot1_due": "2027-01-29",
     "margin_baseline": "23",
@@ -32,5 +50,12 @@
     "kpi_open_po_lines": "3156",
     "kpi_parts": "2416",
     "kpi_po_lines": "16547"
-  }
+  },
+  "relative_dates": {
+    "lot1_due": "demo_today + 57 days",
+    "donor_need_date": "demo_today + 256 days",
+    "revised_ship_date": "demo_today + 53 days",
+    "days_to_source_selection": "46 (AWARD_DATE - demo_today, keep the offset)"
+  },
+  "note": "spec_similarity_pct is the 97% until B06; after B06 the card shows match_score, tuned to 0.97."
 }
