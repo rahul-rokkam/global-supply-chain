@@ -516,3 +516,61 @@ Consumers: G (metric_views list) only. No app query or component reads it. knowl
 | app.action_log | log_id, created_at, actor, action, reference_id, detail | Every write route (actions.ts:188, 210, 240, 263, 281) | GET /api/actions (last 100) → UI:ActionsPage audit log (created_at, actor, action, reference_id, detail) | actor falls back to a hard-coded persona email (actions.ts:130). UI adds a synthetic row with detail '' before the read (ActionsPage.tsx:43) |
 
 Other routes: GET /api/actions/now reads NOW(); POST /api/actions/reset deletes all five tables (actions.ts:291-298).
+
+## 3. B02 design: raw source-system exports (approved 2026-12-07)
+
+Everything lands under `/Volumes/rahul_rokkam/halcyon_scm_v2/landing/<system>/`. All dates are offsets from `demo_today` (default: the run date). The seed stays 20261203.
+
+### 3.1 Systems and files
+
+| System | Folder | Format | Files and cadence | Columns (in that system's style) | Rows | Feeds gold |
+|---|---|---|---|---|---|---|
+| SAP S/4HANA: PS project master | `sap/programs/` | CSV | one file | `PSPID, POST1, KUNNR_NAME, CONTRACT_TYPE, PHASE, WERKS, PM_NAME, CONTRACT_VALUE` | 6 | programs |
+| SAP: vendor master (LFA1) | `sap/vendors/` | CSV, `;`-delimited | one full file, plus a delta | `LIFNR, NAME1, ORT01, REGIO, LAND1, ZZCAGE, ZZDUNS, SPERR (blocked flag), ZZAS9100, ZZITAR, ZZSMALLBUS, ZZCOMMODITY` | 412 + ~15 delta | suppliers |
+| SAP: purchasing (EKKO/EKPO/EKET) | `sap/po/YYYYMM/` | CSV | one file per month, 24 months, plus a manifest | `EBELN, EBELP, MATNR, LIFNR, PS_PSP_PNR (program WBS), MENGE, NETPR, BEDAT (order), EINDT (promise), ZZ_REV_EINDT (revised), TXZ01 (line text)` | ~16.5k | po_lines |
+| SAP: goods receipts (MSEG, movement type 101) | `sap/gr/YYYYMM/` | CSV | one file per month | `MBLNR, EBELN, EBELP, BUDAT (receipt), MENGE` | ~13.4k | po_lines.receipt_date. `on_time` and `days_late` are now derived in silver. |
+| SAP: stock (MARD) + reservations (RESB) | `sap/stock/` | CSV | a daily snapshot | MARD `MATNR, WERKS, LGORT, LABST`; RESB `RSNUM, MATNR, WERKS, BDMNG, AUFNR (WO), BDTER (need date)` | ~1.35k + ~900 | inventory_index. `transferable` is now derived from the 120-day rule. |
+| Teamcenter PLM | `plm/items/`, `plm/bom/`, `plm/ecn/` | JSON lines | one full export, plus ECN events | items: `item_id, revision, object_name (nomenclature), nsn, scd_ref, commodity, owning_program, export_control, lead_time_wk, avl[] (approved vendors keyed by CAGE, not SAP LIFNR)`. BOM: `parent, child, qty`. ECN: `ecn_id, approved_on, affected_scd, text` | 2.4k items, BOM, ~40 ECNs | parts_master, assemblies, documents (ECN). `single_source` is now derived from the AVL. |
+| MES | `mes/` | CSV | one file per day | work orders: `WO_NO, WO_TYPE, ASSY, DESC, DUR_D, PLAN_START, PLAN_END, STATUS, PROGRAM`; materials: `WO_NO, PART, QTY_REQ, MAT_STATUS` | 7 hero + ~60 other | work_orders, wo_materials |
+| Primavera P6 | `p6/` | XML (an activities-and-relationships export) | one per schedule update | `Activity(id, name, type=Milestone/Task, duration, target_finish, wbs)`, `Relationship(pred, succ, type FS/SS, lag)` | ~70 activities, ~90 links | milestones, schedule_dependencies. These are the B04 inputs. |
+| QMS | `qms/` | CSV | monthly | `NCR_NO, DETECTED_ON, PART, SUPPLIER_CAGE, PROGRAM, SEVERITY, DISPOSITION, DESCRIPTION` | ~670 | quality_escapes |
+| Supplier portal / inbox | `portal/inbox/YYYYMMDD/` | one JSON per message: `message_id, received_at, from, to, subject, body_text, attachments[]` | as messages arrive | **no** `x_*`, category or priority fields (B05 extracts them) | ~40 (4 hero + noise) | supplier_emails |
+| Documents | `docs/` | PDF | as received | datasheets, ECNs, FAIR, receiving records | ~12 (see 3.3) | documents, part_spec_extract (B05) |
+| Meridian (simulated Open Sharing) | `meridian/` | Parquet, provider-style delivery | weekly | `duns, legal_name, financial_stress_class, failure_score_pctl, paydex, risk_trend, as_of_date`, plus firmographics | 412 + 412 | meridian_* |
+
+**No longer generated** (B03 to B07 compute them):
+- `milestone_impact`, `part_spec_extract`, `part_equivalence`, `part_equivalence_evidence`;
+- the `x_*`, category and priority fields on supplier_emails;
+- `documents.text`, `ontology_*`, `mv_supplier_performance`;
+- `po_lines.on_time` / `days_late`, `inventory.transferable`, `parts.single_source`.
+
+`source_systems` becomes a small registry file (`landing/_registry.json`) that the pipeline reads.
+
+### 3.2 Planted mess (fixed seed; the counts go into the answer key)
+
+| Mess | Where | Count | What must handle it |
+|---|---|---|---|
+| Re-sent month: one PO file overlaps the previous month | sap/po | ~160 exact duplicate lines | silver dedup on (EBELN, EBELP) |
+| One supplier with two keys: ERP LIFNR vs PLM CAGE, plus 3 suppliers with an old CAGE in PLM | sap/vendors, plm | 3 | conformed supplier_id via a CAGE↔LIFNR crosswalk |
+| Supplier part numbers formatted inconsistently (`NU30B`, `nu-30b `, `NU-30B`) | plm, sap | ~5% of parts | normalised key; the hero must still only be findable by NSN or SCD, not by keyword |
+| Trailing spaces and mixed case in codes | all CSVs | ~2% of rows | trim and upper in silver |
+| Two date formats: SAP `YYYYMMDD`, ISO elsewhere | sap vs plm/mes | all rows | casts in silver |
+| Missing promise date | sap/po | ~80 | quarantine (drop row) |
+| Negative or zero quantity | sap/po | ~12 | quarantine |
+| Receipt with no matching PO line | sap/gr | ~20 | quarantine |
+| A late file: one month of receipts lands a month late | sap/gr | 1 file | Auto Loader picks it up; reconciliation shows a BREAK until it arrives |
+| Control totals: a manifest per PO month (row count, sum of quantities), written last | sap/po | 24 | reconciliation view |
+| Noise emails: pricing notices, a no-delay notice (the revised date equals the promise date) and one notice with no date at all | portal | ~36 | B05 classification; the extraction must return null, not invent a date |
+
+### 3.3 Documents (PDFs)
+
+| Doc | Purpose |
+|---|---|
+| Brightwater NU-30B datasheet (exists) | hero match |
+| Corvane CNV-T7 / IMU-T7 datasheet (new) | today the IMU-T7 specs come from PO text; a real datasheet gives the 12-spec comparison two real sources |
+| 4 decoys: KESTREL-CM MEMS IMU, RAMPART-AD industrial MEMS, a FOG unit that fails only on operating temperature (-40 to +70 C), and a FOG unit that is a spec match but has no ECN or qualification | B06 must rank them correctly and show the failing signal |
+| ECN-24-0319, FAIR 25-0412, receiving record (now PDFs, not text rows) | equivalence evidence |
+| Corvane delay notice (exists) | inbox attachment |
+
+### 3.4 Live arrival
+Hold back one portal day for a live "new notice arrives" run (B11 file-arrival trigger). Recommendation: hold back a **non-hero** notice, so the hero delay notice is already in place when the demo starts and a failed live trigger can't break the story.
