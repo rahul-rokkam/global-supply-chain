@@ -31,8 +31,11 @@ variables:
     description: Foundation model endpoint for extraction (B05)
     default: databricks-claude-sonnet-4-6
   embedding_endpoint:
-    description: Embedding endpoint for Vector Search (B06)
-    default: TBD-in-B06
+    description: Embedding endpoint for Vector Search managed embeddings (B06)
+    default: databricks-gte-large-en
+  vs_endpoint:
+    description: Vector Search endpoint (created once with the CLI in B06)
+    default: halcyon-vs
 
 targets:
   dev:

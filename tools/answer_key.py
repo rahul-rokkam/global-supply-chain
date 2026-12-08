@@ -68,8 +68,8 @@ CLAIMS = [
     ("top_equivalent", "Top equivalent is NU-30B at TALON-SR", "DEMO_SCRIPT.md, Genie answer",
      "SELECT concat(candidate_supplier_part_number, ' / ', candidate_program_id) FROM {S}.part_equivalence "
      "WHERE target_part_id = 'PRT-VGP-0007' AND match_rank = 1"),
-    ("spec_similarity_pct", "97% match", "ActionCards.tsx (hard-coded), DEMO_SCRIPT.md",
-     "SELECT CAST(ROUND(100 * spec_similarity) AS INT) FROM {S}.part_equivalence WHERE target_part_id = 'PRT-VGP-0007' AND match_rank = 1"),
+    ("spec_similarity_pct", "97% match (the overall B06 match score, DECISIONS.md #4 and #22)", "ActionCards.tsx (hard-coded), DEMO_SCRIPT.md",
+     "SELECT CAST(ROUND(100 * match_score) AS INT) FROM {S}.part_equivalence WHERE target_part_id = 'PRT-VGP-0007' AND match_rank = 1"),
     ("match_score", "Overall match score (not shown; 97% comes from spec similarity)", "part_equivalence",
      "SELECT match_score FROM {S}.part_equivalence WHERE target_part_id = 'PRT-VGP-0007' AND match_rank = 1"),
     ("specs_compared", "Compared twelve specs", "DEMO_SCRIPT.md, spec drawer",
@@ -109,6 +109,13 @@ CLAIMS = [
     ("kpi_po_lines", "KPI: PO lines", "kpis.sql", "SELECT COUNT(*) FROM {S}.po_lines"),
 ]
 
+# The legacy schema stored the headline 97 as spec_similarity (0.97; match_score 0.979). v2 states it as the overall
+# B06 match score (DECISIONS.md #4, #22), so the legacy baseline keeps its original query.
+LEGACY_SQL = {
+    "spec_similarity_pct": "SELECT CAST(ROUND(100 * spec_similarity) AS INT) FROM {S}.part_equivalence "
+                           "WHERE target_part_id = 'PRT-VGP-0007' AND match_rank = 1",
+}
+
 
 def run(w: WorkspaceClient, sql: str) -> str:
     r = w.statement_execution.execute_statement(statement=sql, warehouse_id=WAREHOUSE_ID, wait_timeout="50s")
@@ -136,7 +143,8 @@ def main() -> int:
     S = f"{CATALOG}.{a.schema}"
     w = WorkspaceClient(profile=PROFILE)
     today = a.demo_today or demo_today(w, a.schema)
-    values = {k: run(w, sql.format(S=S, T=f"DATE'{today}'")) for k, _, _, sql in CLAIMS}
+    claims = [(k, LEGACY_SQL.get(k, sql) if a.schema == "halcyon_scm" else sql) for k, _, _, sql in CLAIMS]
+    values = {k: run(w, sql.format(S=S, T=f"DATE'{today}'")) for k, sql in claims}
 
     if a.check:
         base = json.loads(BASELINE.read_text())

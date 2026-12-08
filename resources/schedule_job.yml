@@ -4,7 +4,8 @@ resources:
       name: halcyon-backend-job
       description: >-
         Rebuilds the halcyon_scm_v2 backend: pipeline, then B05 AI extraction (new rows only), publish of the
-        AI-dependent gold tables, evaluation against ground truth, and the B04 schedule impact engine.
+        AI-dependent gold tables, evaluation against ground truth, B06 equivalence matching, the schedule scenarios and
+        the B04 schedule impact engine.
       max_concurrent_runs: 1
       environments:
         - environment_key: default
@@ -33,8 +34,22 @@ resources:
           spark_python_task:
             python_file: ../src/ai/evaluate.py
             parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}"]
-        - task_key: schedule_engine
+        - task_key: match
           depends_on: [{task_key: publish}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/match/match.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}", "--vs_endpoint", "${var.vs_endpoint}",
+                         "--embedding_endpoint", "${var.embedding_endpoint}", "--llm_endpoint", "${var.llm_endpoint}"]
+        - task_key: publish_scenarios
+          depends_on: [{task_key: match}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/ai/publish.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}", "--src_dir", "${workspace.file_path}/src/ai",
+                         "--tables", "scenarios"]
+        - task_key: schedule_engine
+          depends_on: [{task_key: publish_scenarios}]
           environment_key: default
           spark_python_task:
             python_file: ../src/schedule/schedule_engine.py
