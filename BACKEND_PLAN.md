@@ -603,3 +603,26 @@ Hold back one portal day for a live "new notice arrives" run (B11 file-arrival t
 
 ### 4.2 Gold
 These are the gold tables in the contract (§2). `inventory_index.transferable` is derived from the 120-day rule: no reservation needed within 120 days of `demo_today`. A `demo_calendar` table (one row: `demo_today`) makes the date available to SQL, the app and the answer key.
+
+## 5. B09 Open Sharing (simulated, DECISIONS.md #2 and #35)
+
+### 5.1 Meridian inbound: today
+Meridian Risk Intelligence (fictional) "delivers" parquet files plus a `DELIVERY.json` manifest under
+`landing/meridian/{financial_risk,firmographics}/`. Each dataset has exactly one bronze source
+(`bronze_meridian_financial_risk`, `bronze_meridian_firmographics`: `read_files(... format => 'parquet')`). Silver and
+gold (`meridian_supplier_financial_risk`, `meridian_firmographics`) read only from bronze. Every Meridian table is
+commented "Simulated Open Sharing feed" and tagged `external`, `open_sharing = simulated`,
+`provider = Meridian Risk Intelligence`.
+
+### 5.2 Swap to a real Open Sharing share
+1. The provider creates a share with the two tables and a recipient for this metastore (needs CREATE_SHARE /
+   CREATE_RECIPIENT on their side; nothing on ours).
+2. A metastore admin (or anyone with CREATE CATALOG) mounts it: `CREATE CATALOG meridian_share USING SHARE <provider>.<share>`.
+3. Change only the two bronze sources in src/pipeline/00_bronze.sql:
+   `FROM STREAM read_files('${landing_path}/meridian/financial_risk/', format => 'parquet')` becomes
+   `FROM STREAM meridian_share.risk.financial_risk` (and the same for firmographics; a shared table with change data
+   feed can be read as a stream). Keep the column list: silver selects named columns, so a schema change fails loudly.
+4. Change the tag `open_sharing = simulated` to `open_sharing = live` (src/semantics/semantics.py) and drop
+   "Simulated" from the comments. Nothing downstream changes: silver, gold, the metric views, Genie and the app read
+   the same tables.
+5. Remove `landing/meridian/` from the generator (data_gen/export_raw.py `export_meridian`).

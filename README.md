@@ -52,4 +52,5 @@ npm run dev            # http://localhost:8000, uses .env (profile fevm-global-s
   - The ontology graph (rendered by the app; it reflects the real PK/FK constraints).
   - Spec extraction and match scores (precomputed; no vector index).
   - Unity AI Gateway (badge and narration only).
-  - The Meridian "Open Sharing" share (local tables).
+  - Open Sharing, both directions (simulated, labelled "Simulated Open Sharing feed"): Meridian data is delivered as provider-style files into `landing/meridian/` and ingested through one bronze source per dataset; the program-office share writes `app.data_shares` plus an `app.share_outbox` in Lakebase, and `app.share_outbox_active` hides revoked or expired shares. Swap-to-real steps: BACKEND_PLAN.md §5.
+- **Rebuilt backend (`halcyon_scm_v2`, branch `dev`, not yet the live demo):** schedule impact, email and spec extraction, equivalence matching, metric views, ontology and governance (UC row filter and column masks) are computed by the platform. The live demo switches to it at cutover (B12).
