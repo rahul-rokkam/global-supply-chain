@@ -71,19 +71,26 @@ spark.sql(f"""CREATE TABLE IF NOT EXISTS {S}.ai_document_parse (
   file_path STRING, parser STRING, parsed_at TIMESTAMP, pages INT, text STRING, error STRING)
   COMMENT 'B05 ai_parse_document output per PDF: text with [pN] page markers.'""")
 spark.sql(f"DELETE FROM {S}.ai_document_parse WHERE error IS NOT NULL")
-todo_d = n(f"""SELECT count(*) FROM {S}.bronze_document_files f WHERE NOT EXISTS (SELECT 1 FROM {S}.ai_document_parse d
-  WHERE d.file_path = regexp_replace(f.path, '^dbfs:', ''))""")
+# A parse is keyed on path + modificationTime, so a corrected file under the same name is parsed again (B08).
+if "source_modified" not in [f.name for f in spark.table(f"{S}.ai_document_parse").schema.fields]:
+    spark.sql(f"ALTER TABLE {S}.ai_document_parse ADD COLUMN source_modified TIMESTAMP")
+    spark.sql(f"""UPDATE {S}.ai_document_parse d SET source_modified = (SELECT min(f.modificationTime)
+      FROM {S}.bronze_document_files f WHERE regexp_replace(f.path, '^dbfs:', '') = d.file_path)""")
+LATEST = f"""(SELECT path, content, modificationTime FROM {S}.bronze_document_files
+            QUALIFY row_number() OVER (PARTITION BY path ORDER BY modificationTime DESC, _ingested_at DESC) = 1)"""
+NEW_FILE = f"""NOT EXISTS (SELECT 1 FROM {S}.ai_document_parse d WHERE d.file_path = regexp_replace(f.path, '^dbfs:', '')
+                 AND d.source_modified = f.modificationTime)"""
+todo_d = n(f"SELECT count(*) FROM {LATEST} f WHERE {NEW_FILE}")
 if todo_d:
-    spark.sql(f"""INSERT INTO {S}.ai_document_parse
+    spark.sql(f"""INSERT INTO {S}.ai_document_parse (file_path, parser, parsed_at, pages, text, error, source_modified)
 SELECT file_path, 'ai_parse_document v2.0', current_timestamp(),
        size(CAST(p:document:pages AS ARRAY<VARIANT>)),
        concat_ws('\\n', transform(CAST(p:document:elements AS ARRAY<VARIANT>),
          e -> concat('[p', CAST(e:bbox[0]:page_id::INT + 1 AS STRING), '] ', e:content::STRING))),
-       p:error_status::STRING
-FROM (SELECT regexp_replace(f.path, '^dbfs:', '') AS file_path, ai_parse_document(f.content, map('version', '2.0')) AS p
-      FROM (SELECT path, content FROM {S}.bronze_document_files
-            QUALIFY row_number() OVER (PARTITION BY path ORDER BY _ingested_at DESC) = 1) f
-      WHERE NOT EXISTS (SELECT 1 FROM {S}.ai_document_parse d WHERE d.file_path = regexp_replace(f.path, '^dbfs:', '')))""")
+       p:error_status::STRING, modificationTime
+FROM (SELECT regexp_replace(f.path, '^dbfs:', '') AS file_path, f.modificationTime,
+             ai_parse_document(f.content, map('version', '2.0')) AS p
+      FROM {LATEST} f WHERE {NEW_FILE})""")
 
 # ---------------------------------------------------------------- 3. datasheet specs
 s_text, s_schema, s_ver = prompt("spec")

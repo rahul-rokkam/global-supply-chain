@@ -83,7 +83,8 @@ FROM STREAM read_files('${landing_path}/plm/documents/', format => 'json');
 CREATE OR REFRESH STREAMING TABLE bronze_document_files
 COMMENT 'The PDF files themselves (binary), for document parsing in B05.'
 AS SELECT path, length, modificationTime, content, _metadata.file_path AS _source_file, current_timestamp() AS _ingested_at
-FROM STREAM read_files('${landing_path}/docs/', format => 'binaryFile', pathGlobFilter => '*.pdf');
+-- allowOverwrites: a corrected document (same name) is ingested again; B05 parsing keys on path + modificationTime.
+FROM STREAM read_files('${landing_path}/docs/', format => 'binaryFile', pathGlobFilter => '*.pdf', allowOverwrites => true);
 
 -- MES, P6, QMS -----------------------------------------------------------------------------------
 CREATE OR REFRESH STREAMING TABLE bronze_mes_work_orders

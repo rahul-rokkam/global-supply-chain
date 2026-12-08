@@ -115,7 +115,9 @@ else:
     COMMENT 'Unstructured documents: datasheets, ECNs, FAIRs, receiving records, delay notices (PDFs, text from ai_parse_document) and PO line text that cites a source control drawing.'
     AS SELECT i.doc_id, i.doc_type, i.program_id, i.part_id, i.source_system, i.title, i.file_path,
               coalesce(i.text, regexp_replace(d.text, '(^|\\n)\\\\[p[0-9]+\\\\] ', '$1')) AS text, d.pages, d.parser
-    FROM {S}.silver_document_index i LEFT JOIN {S}.ai_document_parse d ON d.file_path = i.file_path AND d.error IS NULL""")
+    FROM {S}.silver_document_index i LEFT JOIN (SELECT * FROM {S}.ai_document_parse WHERE error IS NULL
+      QUALIFY row_number() OVER (PARTITION BY file_path ORDER BY source_modified DESC, parsed_at DESC) = 1) d
+      ON d.file_path = i.file_path""")
     # B08: ITAR documents text masked for identities that are not ITAR US persons (entitlements table)
     spark.sql(f"ALTER TABLE {S}.documents ALTER COLUMN text SET MASK {S}.gov_mask_itar_text")
 

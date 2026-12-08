@@ -180,7 +180,8 @@ def main():
         "RECEIVING INSPECTION RECORD", "RCV-TSR-0724", "Receiving inspection: PO 4501-19734, 8x NU-30B",
         [("Received", f"{d('2026-07-24')}"), ("Quantity", "8"), ("Location", "TSR-BONDED-STORES-2")],
         ["CoC and ATP data packages complete.",
-         f"Allocated to Lot 5 guidance build WO-TSR-2210 (need {d('2027-08-16')})."]))
+         # B08 (DECISIONS.md #34): no need date or work order here; both are masked cross-program fields.
+         "Allocated to the TALON-SR Lot 5 guidance build."]))
     for f in made:
         print(OUT / f)
 

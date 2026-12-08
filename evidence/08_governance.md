@@ -63,7 +63,7 @@ Question: "What is the unit cost and need date of the NU-30B stock at TALON-SR?"
 
 - Column statistics on masked columns are empty (DESCRIBE TABLE EXTENDED inventory_index need_date: min/max NULL).
 - `account users` hold READ METADATA on the metastore: names, comments and tags are visible, values are not.
-- **Gap:** document text can restate masked facts. DOC-RCV-TSR-0724 (TALON-SR receiving record) says "need 2027-08-20". Not redacted; for your decision.
+- Fixed (DECISIONS.md #34): document text restated masked facts. DOC-RCV-TSR-0724 said "Allocated to Lot 5 guidance build WO-TSR-2210 (need 2027-08-20)"; the record now says "Allocated to the TALON-SR Lot 5 guidance build." (re-landed and re-parsed). A scan of all document text finds 0 need dates or TALON-SR work orders.
 - **Gap:** the presenter owns the schema, so as the presenter Genie could still read silver tables if asked SQL outside its configured tables; Genie only uses its listed gold tables and metric views. The app SP cannot (Proof 1).
 - No group-based rules (the workspace has only admins and users), so group membership cannot widen access; admins are subject to the same filters (the presenter, a workspace admin and the table owner, sees masked values).
 - The app still masks in the browser (governance.ts). With platform masks, B10 must stop double-masking and change the policy popup to "row filter on inventory_index" (DECISIONS.md #30).
