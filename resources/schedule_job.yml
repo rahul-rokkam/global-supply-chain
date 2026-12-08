@@ -3,7 +3,7 @@ resources:
     halcyon_backend_job:
       name: halcyon-backend-job
       description: >-
-        Rebuilds the halcyon_scm_v2 backend: pipeline, then B05 AI extraction (new rows only), publish of the
+        Rebuilds the halcyon_scm_v2 backend: governance setup (entitlements, policy functions), pipeline, then B05 AI extraction (new rows only), publish of the
         AI-dependent gold tables, evaluation against ground truth, B06 equivalence matching, the schedule scenarios and
         the B04 schedule impact engine.
       max_concurrent_runs: 1
@@ -12,7 +12,13 @@ resources:
           spec:
             client: "4"
       tasks:
+        - task_key: governance_setup
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/governance/setup.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}", "--app_sp", "${var.app_sp}"]
         - task_key: pipeline
+          depends_on: [{task_key: governance_setup}]
           pipeline_task:
             pipeline_id: ${resources.pipelines.halcyon_backend.id}
             full_refresh: false

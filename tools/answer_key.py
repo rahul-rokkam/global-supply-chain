@@ -77,7 +77,7 @@ CLAIMS = [
      "WHERE a.part_id = 'PRT-VGP-0007' AND b.part_id = 'PRT-TSR-0030'"),
     ("donor_qty", "Eight of them in bonded stores", "DEMO_SCRIPT.md",
      "SELECT SUM(qty_on_hand) FROM {S}.inventory_index WHERE part_id = 'PRT-TSR-0030' AND program_id = 'TALON-SR'"),
-    ("donor_need_date", "Not needed until next August", "DEMO_SCRIPT.md",
+    ("donor_need_date", "Real need date (masked for the VANGUARD persona; spoken as 'not needed for at least 120 days')", "DEMO_SCRIPT.md",
      "SELECT CAST(MIN(need_date) AS STRING) FROM {S}.inventory_index WHERE part_id = 'PRT-TSR-0030' AND program_id = 'TALON-SR'"),
     ("corvane_otd_prior_12m", "Corvane OTD 'high 80s' last year", "DEMO_SCRIPT.md",
      "SELECT CAST(ROUND(100 * AVG(CAST(on_time AS INT))) AS INT) FROM {S}.po_lines WHERE supplier_id = 'SUP-0117' "
@@ -111,6 +111,15 @@ CLAIMS = [
 
 # The legacy schema stored the headline 97 as spec_similarity (0.97; match_score 0.979). v2 states it as the overall
 # B06 match score (DECISIONS.md #4, #22), so the legacy baseline keeps its original query.
+# v2 masks other programs' need_date for the VANGUARD persona (DECISIONS.md #31); the answer key states the real value,
+# so on v2 it reads the unmasked silver table (policies apply to gold consumption tables only).
+V2_SQL = {
+    "donor_need_offset": "SELECT datediff(MIN(s.need_date), {T}) FROM {S}.silver_inventory s JOIN {S}.parts_master p "
+                         "ON p.part_number = s.matnr WHERE p.part_id = 'PRT-TSR-0030'",
+    "donor_need_date": "SELECT CAST(MIN(s.need_date) AS STRING) FROM {S}.silver_inventory s JOIN {S}.parts_master p "
+                       "ON p.part_number = s.matnr WHERE p.part_id = 'PRT-TSR-0030'",
+}
+
 LEGACY_SQL = {
     "spec_similarity_pct": "SELECT CAST(ROUND(100 * spec_similarity) AS INT) FROM {S}.part_equivalence "
                            "WHERE target_part_id = 'PRT-VGP-0007' AND match_rank = 1",
@@ -143,7 +152,7 @@ def main() -> int:
     S = f"{CATALOG}.{a.schema}"
     w = WorkspaceClient(profile=PROFILE)
     today = a.demo_today or demo_today(w, a.schema)
-    claims = [(k, LEGACY_SQL.get(k, sql) if a.schema == "halcyon_scm" else sql) for k, _, _, sql in CLAIMS]
+    claims = [(k, LEGACY_SQL.get(k, sql) if a.schema == "halcyon_scm" else V2_SQL.get(k, sql)) for k, _, _, sql in CLAIMS]
     values = {k: run(w, sql.format(S=S, T=f"DATE'{today}'")) for k, sql in claims}
 
     if a.check:

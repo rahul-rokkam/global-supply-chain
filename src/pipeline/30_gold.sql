@@ -30,7 +30,7 @@ FROM silver_suppliers;
 CREATE OR REFRESH MATERIALIZED VIEW parts_master (
   part_id STRING NOT NULL, program_id STRING, part_number STRING, nomenclature STRING, commodity STRING,
   primary_supplier_id STRING, supplier_part_number STRING, lead_time_weeks BIGINT, single_source BOOLEAN,
-  long_lead BOOLEAN, unit_cost_usd DOUBLE, nsn STRING, scd_number STRING, export_control STRING,
+  long_lead BOOLEAN, unit_cost_usd DOUBLE MASK ${catalog}.${schema}.gov_mask_cross_program_double USING COLUMNS (program_id), nsn STRING, scd_number STRING, export_control STRING,
   CONSTRAINT pk_parts PRIMARY KEY (part_id),
   CONSTRAINT fk_parts_program FOREIGN KEY (program_id) REFERENCES ${catalog}.${schema}.programs,
   CONSTRAINT fk_parts_supplier FOREIGN KEY (primary_supplier_id) REFERENCES ${catalog}.${schema}.suppliers
@@ -42,7 +42,7 @@ FROM silver_parts;
 
 CREATE OR REFRESH MATERIALIZED VIEW po_lines (
   po_number STRING, po_line BIGINT, program_id STRING, part_id STRING, supplier_id STRING, quantity BIGINT,
-  unit_price_usd DOUBLE, order_date DATE, promise_date DATE, revised_promise_date DATE, receipt_date DATE,
+  unit_price_usd DOUBLE MASK ${catalog}.${schema}.gov_mask_cross_program_double USING COLUMNS (program_id), order_date DATE, promise_date DATE, revised_promise_date DATE, receipt_date DATE,
   days_late DOUBLE, on_time BOOLEAN, status STRING, line_text STRING, po_line_id STRING NOT NULL,
   CONSTRAINT pk_po_lines PRIMARY KEY (po_line_id),
   CONSTRAINT fk_po_part FOREIGN KEY (part_id) REFERENCES ${catalog}.${schema}.parts_master,
@@ -78,12 +78,16 @@ QUALIFY row_number() OVER (PARTITION BY trim(q.NCR_NO) ORDER BY q._ingested_at D
 
 CREATE OR REFRESH MATERIALIZED VIEW inventory_index (
   inventory_id STRING NOT NULL, program_id STRING, site STRING, part_id STRING, part_number STRING, nomenclature STRING,
-  supplier_id STRING, qty_on_hand BIGINT, qty_allocated BIGINT, unit_cost_usd DOUBLE, allocated_wo STRING,
-  need_date DATE, transferable BOOLEAN, storage_location STRING,
+  supplier_id STRING, qty_on_hand BIGINT, qty_allocated BIGINT,
+  unit_cost_usd DOUBLE MASK ${catalog}.${schema}.gov_mask_cross_program_double USING COLUMNS (program_id),
+  allocated_wo STRING MASK ${catalog}.${schema}.gov_mask_cross_program_string USING COLUMNS (program_id),
+  need_date DATE MASK ${catalog}.${schema}.gov_mask_cross_program_date USING COLUMNS (program_id),
+  transferable BOOLEAN, storage_location STRING,
   CONSTRAINT pk_inventory PRIMARY KEY (inventory_id),
   CONSTRAINT fk_inv_part FOREIGN KEY (part_id) REFERENCES ${catalog}.${schema}.parts_master,
   CONSTRAINT fk_inv_program FOREIGN KEY (program_id) REFERENCES ${catalog}.${schema}.programs
 )
+WITH ROW FILTER ${catalog}.${schema}.gov_program_boundary ON (program_id, transferable)
 COMMENT 'Enterprise inventory by program and site. transferable = stock on hand that no reservation needs within 120 days of demo_today. Cross-program fields are governed by program-boundary policy.'
 AS SELECT concat('INV-', i.werks, '-', i.matnr, '-', i.lgort) AS inventory_id, pr.program_id, pr.site, p.part_id,
           p.part_number, p.nomenclature, p.primary_supplier_id AS supplier_id, CAST(i.qty_on_hand AS BIGINT) AS qty_on_hand,
@@ -96,7 +100,8 @@ LEFT JOIN silver_parts p ON p.part_number = i.matnr
 CROSS JOIN demo_calendar c;
 
 CREATE OR REFRESH MATERIALIZED VIEW milestones (
-  milestone_id STRING NOT NULL, program_id STRING, milestone_name STRING, due_date DATE,
+  milestone_id STRING NOT NULL, program_id STRING, milestone_name STRING,
+  due_date DATE MASK ${catalog}.${schema}.gov_mask_cross_program_date USING COLUMNS (program_id),
   source_selection_factor STRING, description STRING,
   CONSTRAINT pk_milestones PRIMARY KEY (milestone_id),
   CONSTRAINT fk_ms_program FOREIGN KEY (program_id) REFERENCES ${catalog}.${schema}.programs
@@ -116,7 +121,9 @@ FROM bronze_plm_bom QUALIFY row_number() OVER (PARTITION BY assembly_id ORDER BY
 
 CREATE OR REFRESH MATERIALIZED VIEW work_orders (
   wo_id STRING NOT NULL, program_id STRING, assembly_id STRING, wo_type STRING, description STRING,
-  duration_days BIGINT, planned_start DATE, planned_finish DATE, status STRING,
+  duration_days BIGINT,
+  planned_start DATE MASK ${catalog}.${schema}.gov_mask_cross_program_date USING COLUMNS (program_id),
+  planned_finish DATE MASK ${catalog}.${schema}.gov_mask_cross_program_date USING COLUMNS (program_id), status STRING,
   CONSTRAINT pk_work_orders PRIMARY KEY (wo_id),
   CONSTRAINT fk_wo_assembly FOREIGN KEY (assembly_id) REFERENCES ${catalog}.${schema}.assemblies,
   CONSTRAINT fk_wo_program FOREIGN KEY (program_id) REFERENCES ${catalog}.${schema}.programs
