@@ -24,3 +24,4 @@ gsc-prompt-pack*.md
 
 # Demo recordings
 *.mp4
+data_gen/build/

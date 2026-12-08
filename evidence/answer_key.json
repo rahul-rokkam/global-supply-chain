@@ -17,10 +17,16 @@
     "corvane_escapes_24m",
     "corvane_stress_class",
     "brightwater_stress_class",
-    "corvane_open_orders"
+    "corvane_open_orders",
+    "lot1_due_offset",
+    "revised_ship_offset",
+    "donor_need_offset"
   ],
   "values": {
     "lot1_due": "2027-01-29",
+    "lot1_due_offset": "57",
+    "revised_ship_offset": "53",
+    "donor_need_offset": "256",
     "margin_baseline": "23",
     "delay_days": "42",
     "revised_ship_date": "2027-01-25",
@@ -51,11 +57,6 @@
     "kpi_parts": "2416",
     "kpi_po_lines": "16547"
   },
-  "relative_dates": {
-    "lot1_due": "demo_today + 57 days",
-    "donor_need_date": "demo_today + 256 days",
-    "revised_ship_date": "demo_today + 53 days",
-    "days_to_source_selection": "46 (AWARD_DATE - demo_today, keep the offset)"
-  },
-  "note": "spec_similarity_pct is the 97% until B06; after B06 the card shows match_score, tuned to 0.97."
+  "note": "spec_similarity_pct is the 97% until B06; after B06 the card shows match_score, tuned to 0.97.",
+  "demo_today": "2026-12-03"
 }

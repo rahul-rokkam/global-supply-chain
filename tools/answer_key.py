@@ -31,10 +31,17 @@ NOT_IN_DATA = [
     ("Ontology size", "10 entities, 12 relationships", "client/src/lib/demo.ts ENTITIES", "Genie trace"),
 ]
 
-# (key, claim as stated in the demo, where it is stated, SQL returning one value). {S} = catalog.schema.
+# (key, claim as stated in the demo, where it is stated, SQL returning one value).
+# {S} = catalog.schema, {T} = DATE literal of demo_today (dates roll, decision 6; windows and offsets use it).
 CLAIMS = [
     ("lot1_due", "Lot 1 due 29 Jan 2027", "DEMO_SCRIPT.md",
      "SELECT CAST(due_date AS STRING) FROM {S}.milestones WHERE milestone_id = 'MS-VGP-L1'"),
+    ("lot1_due_offset", "Lot 1 due (days after demo_today)", "derived",
+     "SELECT datediff(due_date, {T}) FROM {S}.milestones WHERE milestone_id = 'MS-VGP-L1'"),
+    ("revised_ship_offset", "Revised ship date (days after demo_today)", "derived",
+     "SELECT datediff(x_revised_date, {T}) FROM {S}.supplier_emails WHERE x_po_number = '4501-22817' AND x_delay_days > 0"),
+    ("donor_need_offset", "NU-30B need date (days after demo_today)", "derived",
+     "SELECT datediff(MIN(need_date), {T}) FROM {S}.inventory_index WHERE part_id = 'PRT-TSR-0030' AND program_id = 'TALON-SR'"),
     ("margin_baseline", "23 days of margin today", "DEMO_SCRIPT.md, demo.ts note",
      "SELECT schedule_margin_days FROM {S}.milestone_impact WHERE scenario LIKE 'Baseline%'"),
     ("delay_days", "Corvane six weeks late (42 days)", "DEMO_SCRIPT.md, inbox card",
@@ -74,15 +81,15 @@ CLAIMS = [
      "SELECT CAST(MIN(need_date) AS STRING) FROM {S}.inventory_index WHERE part_id = 'PRT-TSR-0030' AND program_id = 'TALON-SR'"),
     ("corvane_otd_prior_12m", "Corvane OTD 'high 80s' last year", "DEMO_SCRIPT.md",
      "SELECT CAST(ROUND(100 * AVG(CAST(on_time AS INT))) AS INT) FROM {S}.po_lines WHERE supplier_id = 'SUP-0117' "
-     "AND receipt_date >= DATE'2024-12-03' AND receipt_date < DATE'2025-12-03'"),
+     "AND receipt_date >= add_months({T}, -24) AND receipt_date < add_months({T}, -12)"),
     ("corvane_otd_12m", "Corvane OTD fell to 53% this year", "DEMO_SCRIPT.md, Supplier analysis",
-     "SELECT CAST(ROUND(100 * AVG(CAST(on_time AS INT))) AS INT) FROM {S}.po_lines WHERE supplier_id = 'SUP-0117' AND receipt_date >= DATE'2025-12-03'"),
+     "SELECT CAST(ROUND(100 * AVG(CAST(on_time AS INT))) AS INT) FROM {S}.po_lines WHERE supplier_id = 'SUP-0117' AND receipt_date >= add_months({T}, -12)"),
     ("brightwater_otd_12m", "Brightwater OTD last 12 months", "Supplier analysis",
-     "SELECT CAST(ROUND(100 * AVG(CAST(on_time AS INT))) AS INT) FROM {S}.po_lines WHERE supplier_id = 'SUP-0042' AND receipt_date >= DATE'2025-12-03'"),
+     "SELECT CAST(ROUND(100 * AVG(CAST(on_time AS INT))) AS INT) FROM {S}.po_lines WHERE supplier_id = 'SUP-0042' AND receipt_date >= add_months({T}, -12)"),
     ("corvane_escapes_24m", "Seven quality escapes", "DEMO_SCRIPT.md, Supplier analysis",
-     "SELECT COUNT(*) FROM {S}.quality_escapes WHERE supplier_id = 'SUP-0117' AND detected_date >= DATE'2024-12-03'"),
+     "SELECT COUNT(*) FROM {S}.quality_escapes WHERE supplier_id = 'SUP-0117' AND detected_date >= add_months({T}, -24)"),
     ("brightwater_escapes_24m", "Brightwater quality escapes", "Supplier analysis",
-     "SELECT COUNT(*) FROM {S}.quality_escapes WHERE supplier_id = 'SUP-0042' AND detected_date >= DATE'2024-12-03'"),
+     "SELECT COUNT(*) FROM {S}.quality_escapes WHERE supplier_id = 'SUP-0042' AND detected_date >= add_months({T}, -24)"),
     ("corvane_stress_class", "Meridian rates Corvane financially stressed", "DEMO_SCRIPT.md",
      "SELECT concat(r.financial_stress_class, ' (', r.risk_trend, ')') FROM {S}.suppliers s "
      "JOIN {S}.meridian_supplier_financial_risk r ON r.duns = s.duns WHERE s.supplier_id = 'SUP-0117'"),
@@ -113,14 +120,23 @@ def run(w: WorkspaceClient, sql: str) -> str:
     return "(no rows)" if not rows else str(rows[0][0])
 
 
+def demo_today(w: WorkspaceClient, schema: str) -> str:
+    if schema == "halcyon_scm":  # legacy schema, authored at the fixed story date
+        return "2026-12-03"
+    reg = w.files.download(f"/Volumes/{CATALOG}/{schema}/landing/_registry.json").contents.read()
+    return json.loads(reg)["demo_today"]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--schema", default="halcyon_scm")
+    ap.add_argument("--demo-today", help="override; default: the schema's landing/_registry.json, or 2026-12-03 for halcyon_scm")
     ap.add_argument("--check", action="store_true", help="compare with evidence/answer_key.json instead of rewriting it")
     a = ap.parse_args()
     S = f"{CATALOG}.{a.schema}"
     w = WorkspaceClient(profile=PROFILE)
-    values = {k: run(w, sql.format(S=S)) for k, _, _, sql in CLAIMS}
+    today = a.demo_today or demo_today(w, a.schema)
+    values = {k: run(w, sql.format(S=S, T=f"DATE'{today}'")) for k, _, _, sql in CLAIMS}
 
     if a.check:
         base = json.loads(BASELINE.read_text())
@@ -132,16 +148,17 @@ def main() -> int:
             if not same and flag == "FIXED":
                 bad.append(k)
             print(f"{'OK ' if same else ('FAIL' if flag == 'FIXED' else 'diff')}  {k:34s} {b!s:>24} -> {values[k]!s:<24} [{flag}]")
-        print(json.dumps({"schema": S, "checked": len(CLAIMS), "fixed_failed": bad}))
+        print(json.dumps({"schema": S, "demo_today": today, "checked": len(CLAIMS), "fixed_failed": bad}))
         return 1 if bad else 0
 
     fixed = json.loads(BASELINE.read_text()).get("fixed", []) if BASELINE.exists() else []
     BASELINE.parent.mkdir(exist_ok=True)
-    BASELINE.write_text(json.dumps({"schema": S, "fixed": fixed, "values": values}, indent=2) + "\n")
+    prev = json.loads(BASELINE.read_text()) if BASELINE.exists() else {}
+    BASELINE.write_text(json.dumps({**prev, "schema": S, "demo_today": today, "fixed": fixed, "values": values}, indent=2) + "\n")
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     out = [
         "# Answer key", "",
-        f"Generated {now} by tools/answer_key.py from `{S}` in the live workspace.", "",
+        f"Generated {now} by tools/answer_key.py from `{S}` in the live workspace (demo_today {today}).", "",
         "Every number the demo states, recomputed from Unity Catalog. Later stages must reproduce the FIXED "
         "ones exactly (`--check` fails otherwise); the others may drift. The SQL for each is in tools/answer_key.py.", "",
         "| Key | Claim in the demo | Where stated | Value | Fixed |", "|---|---|---|---|---|",
