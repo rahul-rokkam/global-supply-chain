@@ -1,0 +1,13 @@
+{"type":"json_schema","json_schema":{"name":"supplier_message","strict":true,"schema":{"type":"object","additionalProperties":false,
+"required":["category","priority","po_number","supplier_part_number","original_ship_date","revised_ship_date","expedite_possible","expedite_recovery_days","root_cause","confidence"],
+"properties":{
+"category":{"type":"string","enum":["Supplier delay notice","Schedule risk notice","Schedule confirmation","Advance ship notice","Quality document","Commercial notice","Other"]},
+"priority":{"type":"string","enum":["Critical","High","Normal","Low"]},
+"po_number":{"type":["string","null"]},
+"supplier_part_number":{"type":["string","null"]},
+"original_ship_date":{"type":["string","null"]},
+"revised_ship_date":{"type":["string","null"]},
+"expedite_possible":{"type":"string","enum":["Yes","No","Not stated"]},
+"expedite_recovery_days":{"type":["integer","null"]},
+"root_cause":{"type":["string","null"]},
+"confidence":{"type":"number"}}}}}

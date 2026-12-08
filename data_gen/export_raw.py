@@ -436,8 +436,26 @@ def export_inbox():
                     subject=subject, body_text=body, portal_vendor_lifnr=lifnr(vendor) if vendor else None,
                     attachments=list(attachments))
 
-    out = []
+    out, truth = [], []
+    parts_by_pn = G.parts.set_index("part_number")
+    # B05 eval truth for the 4 authored messages: only what the subject and body actually state.
+    AUTHORED_TRUTH = {
+        "EM-1001": dict(category="Supplier delay notice", priority="Critical", po_number=C.HERO_PO,
+                        supplier_part_number="CNV-T7-100", original_ship_date=iso(G.IMU_PROMISE),
+                        revised_ship_date=iso(G.new_date), expedite_possible="No", expedite_recovery_days=4,
+                        root_cause_stated=True),
+        "EM-1002": dict(category="Advance ship notice", priority="Normal", po_number=None, supplier_part_number=None,
+                        original_ship_date=None, revised_ship_date=None, expedite_possible="Not stated",
+                        expedite_recovery_days=None, root_cause_stated=False),
+        "EM-1003": dict(category="Quality document", priority="Normal", po_number=None, supplier_part_number=None,
+                        original_ship_date=None, revised_ship_date=None, expedite_possible="Not stated",
+                        expedite_recovery_days=None, root_cause_stated=False),
+        "EM-1004": dict(category="Commercial notice", priority="Low", po_number=None, supplier_part_number=None,
+                        original_ship_date=None, revised_ship_date=None, expedite_possible="Not stated",
+                        expedite_recovery_days=None, root_cause_stated=False),
+    }
     for e in G.emails.itertuples():
+        truth.append(dict(message_id=e.email_id, hero=e.email_id == "EM-1001", **AUTHORED_TRUTH[e.email_id]))
         att = [f"{C.LANDING_PATH}/docs/Corvane_Delay_Notice_4501-22817.pdf"] if e.email_id == "EM-1001" else []
         vendor = e.supplier_id if isinstance(e.supplier_id, str) else None
         out.append(msg(e.email_id, e.received_at, e.from_name, e.from_address, e.subject, e.body,
@@ -470,6 +488,19 @@ def export_inbox():
                           "We will advise on any change to the ship date once we know more.")
         out.append(msg(f"EM-2{k + 1:03d}", at, f"{s.supplier_name} Customer Service", f"service@{dom}", subj, body,
                        "portal", ln.supplier_id))
+        pd_ = iso(_d(ln.promise_date))
+        t = {"asn": dict(category="Advance ship notice", priority="Normal", po_number=ln.po_number,
+                         supplier_part_number=p.supplier_part_number, original_ship_date=None, revised_ship_date=None),
+             "coc": dict(category="Quality document", priority="Normal", po_number=ln.po_number, supplier_part_number=None,
+                         original_ship_date=None, revised_ship_date=None),
+             "price": dict(category="Commercial notice", priority="Low", po_number=None, supplier_part_number=None,
+                           original_ship_date=None, revised_ship_date=None),
+             "confirm": dict(category="Schedule confirmation", priority="Normal", po_number=ln.po_number,
+                             supplier_part_number=None, original_ship_date=pd_, revised_ship_date=pd_),
+             "vague": dict(category="Schedule risk notice", priority="High", po_number=ln.po_number,
+                           supplier_part_number=None, original_ship_date=None, revised_ship_date=None)}[kind]
+        truth.append(dict(message_id=f"EM-2{k + 1:03d}", hero=False, **t, expedite_possible="Not stated",
+                          expedite_recovery_days=None, root_cause_stated=kind == "vague"))
     planted["inbox_noise_messages"] = len(kinds)
     planted["inbox_no_date_notice"] = 1
     planted["inbox_no_change_confirmations"] = 2
@@ -495,6 +526,14 @@ def export_inbox():
     hp.parent.mkdir(parents=True, exist_ok=True)
     hp.write_text(json.dumps(hm, indent=2))
     planted["holdback_message"] = {"message_id": "EM-3001", "po": ln.po_number, "delay_days": 9}
+    truth.append(dict(message_id="EM-3001", hero=False, category="Supplier delay notice", priority="High",
+                      po_number=ln.po_number, supplier_part_number=p.supplier_part_number,
+                      original_ship_date=iso(_d(ln.promise_date)), revised_ship_date=iso(new), expedite_possible="No",
+                      expedite_recovery_days=None, root_cause_stated=True))
+    tp = BUILD / "truth" / "inbox_truth.json"
+    tp.parent.mkdir(parents=True, exist_ok=True)
+    tp.write_text(json.dumps(truth, indent=2, default=str))
+    planted["inbox_truth_rows"] = len(truth)
     planted["inbox_messages_landed"] = len(out)
 
 

@@ -3,8 +3,8 @@
 -- informational: not enforced). Derived columns that used to be generated are now computed:
 --   po_lines.on_time / days_late / status from goods receipts; inventory_index.transferable from the 120-day rule;
 --   parts_master.single_source from the approved vendor list; long_lead from lead time.
--- Not built here: milestone_impact (B04), part_spec_extract (B05), part_equivalence* (B06), ontology_* and the
--- metric view (B07). supplier_emails extraction fields are NULL until B05.
+-- Not built here: supplier_emails, documents, part_spec_extract and schedule_scenarios (src/ai/publish.py, after
+-- the AI extraction task), milestone_impact (B04 engine), part_equivalence* (B06), ontology_* and the metric view (B07).
 
 CREATE OR REFRESH MATERIALIZED VIEW programs (
   program_id STRING NOT NULL, program_name STRING, customer STRING, contract_type STRING, contract_value_usd BIGINT,
@@ -151,28 +151,11 @@ AS SELECT predecessor, successor,
           CAST(lag_days AS BIGINT) AS lag_days
 FROM silver_p6_relationships;
 
-CREATE OR REFRESH MATERIALIZED VIEW supplier_emails (
-  email_id STRING NOT NULL, received_at TIMESTAMP, from_name STRING, from_address STRING, supplier_id STRING,
-  subject STRING, body STRING, category STRING, priority STRING, x_part_number STRING, x_po_number STRING,
-  x_original_date DATE, x_revised_date DATE, x_delay_days DOUBLE, x_root_cause STRING, x_expedite_possible STRING,
-  x_confidence DOUBLE,
-  CONSTRAINT pk_supplier_emails PRIMARY KEY (email_id),
-  CONSTRAINT fk_em_supplier FOREIGN KEY (supplier_id) REFERENCES ${catalog}.${schema}.suppliers
-)
-COMMENT 'Supplier notices from the portal and inbox. Extraction fields (category, priority, x_*) are filled by AI in B05; NULL until then.'
-AS SELECT email_id, received_at, from_name, from_address, supplier_id, subject, body,
-          CAST(NULL AS STRING) AS category, CAST(NULL AS STRING) AS priority, CAST(NULL AS STRING) AS x_part_number,
-          CAST(NULL AS STRING) AS x_po_number, CAST(NULL AS DATE) AS x_original_date, CAST(NULL AS DATE) AS x_revised_date,
-          CAST(NULL AS DOUBLE) AS x_delay_days, CAST(NULL AS STRING) AS x_root_cause, CAST(NULL AS STRING) AS x_expedite_possible,
-          CAST(NULL AS DOUBLE) AS x_confidence
-FROM silver_messages;
-
-CREATE OR REFRESH MATERIALIZED VIEW documents (
+CREATE OR REFRESH MATERIALIZED VIEW silver_document_index (
   doc_id STRING NOT NULL, doc_type STRING, program_id STRING, part_id STRING, source_system STRING, title STRING,
-  file_path STRING, text STRING,
-  CONSTRAINT pk_documents PRIMARY KEY (doc_id)
+  file_path STRING, text STRING
 )
-COMMENT 'Unstructured documents: datasheets, ECNs, FAIRs, receiving records, delay notices (PDFs in the landing volume) and PO line text that cites a source control drawing. PDF text is filled by document parsing in B05.'
+COMMENT 'Document register: PLM documents (PDFs in the landing volume) and PO line text that cites a source control drawing. PDF text is NULL here; the B05 publish task fills it from ai_parse_document into gold documents.'
 AS
 SELECT doc_id, doc_type, program_id, part_id, source_system, title, file_path, CAST(NULL AS STRING) AS text
 FROM bronze_plm_documents QUALIFY row_number() OVER (PARTITION BY doc_id ORDER BY _ingested_at DESC) = 1

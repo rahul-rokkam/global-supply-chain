@@ -2,7 +2,9 @@ resources:
   jobs:
     halcyon_backend_job:
       name: halcyon-backend-job
-      description: Rebuilds the halcyon_scm_v2 backend. Pipeline first, then the B04 schedule impact engine.
+      description: >-
+        Rebuilds the halcyon_scm_v2 backend: pipeline, then B05 AI extraction (new rows only), publish of the
+        AI-dependent gold tables, evaluation against ground truth, and the B04 schedule impact engine.
       max_concurrent_runs: 1
       environments:
         - environment_key: default
@@ -13,9 +15,26 @@ resources:
           pipeline_task:
             pipeline_id: ${resources.pipelines.halcyon_backend.id}
             full_refresh: false
+        - task_key: ai_extract
+          depends_on: [{task_key: pipeline}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/ai/extract.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}", "--llm_endpoint", "${var.llm_endpoint}", "--src_dir", "${workspace.file_path}/src/ai"]
+        - task_key: publish
+          depends_on: [{task_key: ai_extract}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/ai/publish.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}", "--src_dir", "${workspace.file_path}/src/ai"]
+        - task_key: evaluate
+          depends_on: [{task_key: publish}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/ai/evaluate.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}"]
         - task_key: schedule_engine
-          depends_on:
-            - task_key: pipeline
+          depends_on: [{task_key: publish}]
           environment_key: default
           spark_python_task:
             python_file: ../src/schedule/schedule_engine.py

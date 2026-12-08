@@ -29,7 +29,7 @@ variables:
     default: <warehouse-id>
   llm_endpoint:
     description: Foundation model endpoint for extraction (B05)
-    default: TBD-in-B05
+    default: databricks-claude-sonnet-4-6
   embedding_endpoint:
     description: Embedding endpoint for Vector Search (B06)
     default: TBD-in-B06
