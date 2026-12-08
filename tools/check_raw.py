@@ -16,7 +16,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "data_gen" / "build"
 L = BUILD / "landing"
-reg = json.loads((L / "_registry.json").read_text())
+reg = json.loads((L / "registry.json").read_text())
 T = date.fromisoformat(reg["demo_today"])
 key = json.loads((ROOT / "evidence" / "answer_key.json").read_text())
 sid = lambda lifnr: f"SUP-{int(lifnr) - 100000:04d}"

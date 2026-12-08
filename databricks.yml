@@ -1,0 +1,42 @@
+# Root bundle for the rebuilt backend (B03+). The app keeps its own bundle in app/halcyon-mission-control/.
+bundle:
+  name: halcyon-backend
+
+include:
+  - resources/*.yml
+
+sync:
+  include:
+    - src/**
+  exclude:
+    - app/**
+    - data_gen/**
+    - assets/**
+    - evidence/**
+    - tools/**
+    - genie/**
+    - sql/**
+
+variables:
+  catalog:
+    description: Unity Catalog catalog
+    default: rahul_rokkam
+  schema:
+    description: Target schema for the rebuilt backend
+    default: halcyon_scm_v2
+  warehouse_id:
+    description: SQL warehouse for SQL tasks and the app
+    default: <warehouse-id>
+  llm_endpoint:
+    description: Foundation model endpoint for extraction (B05)
+    default: TBD-in-B05
+  embedding_endpoint:
+    description: Embedding endpoint for Vector Search (B06)
+    default: TBD-in-B06
+
+targets:
+  dev:
+    default: true
+    mode: development
+    workspace:
+      host: https://<workspace-host>

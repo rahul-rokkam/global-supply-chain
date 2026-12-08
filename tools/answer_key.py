@@ -123,14 +123,14 @@ def run(w: WorkspaceClient, sql: str) -> str:
 def demo_today(w: WorkspaceClient, schema: str) -> str:
     if schema == "halcyon_scm":  # legacy schema, authored at the fixed story date
         return "2026-12-03"
-    reg = w.files.download(f"/Volumes/{CATALOG}/{schema}/landing/_registry.json").contents.read()
+    reg = w.files.download(f"/Volumes/{CATALOG}/{schema}/landing/registry.json").contents.read()
     return json.loads(reg)["demo_today"]
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--schema", default="halcyon_scm")
-    ap.add_argument("--demo-today", help="override; default: the schema's landing/_registry.json, or 2026-12-03 for halcyon_scm")
+    ap.add_argument("--demo-today", help="override; default: the schema's landing/registry.json, or 2026-12-03 for halcyon_scm")
     ap.add_argument("--check", action="store_true", help="compare with evidence/answer_key.json instead of rewriting it")
     a = ap.parse_args()
     S = f"{CATALOG}.{a.schema}"

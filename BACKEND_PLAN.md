@@ -575,7 +575,7 @@ Everything lands under `/Volumes/rahul_rokkam/halcyon_scm_v2/landing/<system>/`.
 ### 3.4 Live arrival
 Hold back one portal day for a live "new notice arrives" run (B11 file-arrival trigger). Recommendation: hold back a **non-hero** notice, so the hero delay notice is already in place when the demo starts and a failed live trigger can't break the story.
 
-## 4. B03 pipeline design (DRAFT, awaiting approval)
+## 4. B03 pipeline design (approved 2026-12-07)
 
 **Shape.** One serverless SQL pipeline in `halcyon_scm_v2`, with three layers:
 - **bronze:** one streaming table per source file type, read with Auto Loader. Every row carries `_source_file` and `_ingested_at`.

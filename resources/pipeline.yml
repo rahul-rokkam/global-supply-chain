@@ -1,0 +1,17 @@
+resources:
+  pipelines:
+    halcyon_backend:
+      name: halcyon-backend-pipeline
+      catalog: ${var.catalog}
+      schema: ${var.schema}
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      root_path: ../src/pipeline
+      libraries:
+        - glob:
+            include: ../src/pipeline/**
+      configuration:
+        landing_path: /Volumes/${var.catalog}/${var.schema}/landing
+        catalog: ${var.catalog}
+        schema: ${var.schema}

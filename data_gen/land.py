@@ -71,14 +71,14 @@ def main():
         print(json.dumps({"released_holdback_files": n}))
         return
 
-    local = json.loads((BUILD / "landing" / "_registry.json").read_text())
+    local = json.loads((BUILD / "landing" / "registry.json").read_text())
     sql(f"CREATE SCHEMA IF NOT EXISTS {C.FQ_V2} COMMENT 'Halcyon Defense Systems (fictional) - VANGUARD-GPI rebuilt backend. "
         "Raw source-system exports in volume landing, processed by the Lakeflow pipeline. Synthetic.'")
     sql(f"CREATE VOLUME IF NOT EXISTS {C.FQ_V2}.landing COMMENT 'Raw source-system exports as delivered (SAP, PLM, MES, P6, QMS, portal, Meridian, PDFs)'")
     sql(f"CREATE VOLUME IF NOT EXISTS {C.FQ_V2}.holdback COMMENT 'Files held back for the live new-data-arrives run'")
 
     try:
-        remote = json.loads(w.files.download(f"{VOL['landing']}/_registry.json").contents.read())
+        remote = json.loads(w.files.download(f"{VOL['landing']}/registry.json").contents.read())
     except NotFound:
         remote = None
     wiped = 0

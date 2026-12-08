@@ -43,7 +43,7 @@ def sample(rel: str, n=3) -> str:
 
 def main():
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    reg = json.loads((BUILD / "landing" / "_registry.json").read_text())
+    reg = json.loads((BUILD / "landing" / "registry.json").read_text())
     planted = json.loads((BUILD / "planted.json").read_text())
     out = ["# B02 raw inventory", "",
            f"Generated {now} by tools/raw_inventory.py from the live workspace (volume listing) and the local build "
@@ -62,7 +62,7 @@ def main():
         out += [f"| **total** | **{sum(v[0] for v in stats.values())}** | |", ""]
 
     out += ["## Samples", ""]
-    for title, rel in [("SAP purchasing (EKPO)", "sap/po/*/EKPO_*.csv"), ("SAP PO manifest", "sap/po/*/_MANIFEST_*.json"),
+    for title, rel in [("SAP purchasing (EKPO)", "sap/po/*/EKPO_*.csv"), ("SAP PO manifest", "sap/po/*/MANIFEST_*.json"),
                        ("SAP goods receipts (MSEG)", "sap/gr/*/MSEG_*.csv"), ("SAP vendors (LFA1, `;`)", "sap/vendors/LFA1_full_*.csv"),
                        ("SAP stock (MARD)", "sap/stock/MARD_*.csv"), ("SAP reservations (RESB)", "sap/stock/RESB_*.csv"),
                        ("PLM items (JSON lines)", "plm/items/*.jsonl"), ("PLM document registry", "plm/documents/documents.jsonl"),

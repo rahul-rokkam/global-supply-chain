@@ -184,7 +184,7 @@ def export_sap_po():
         rows = [{k: v for k, v in ln.items() if not k.startswith("_")} for ln in by_month[m]]
         folder = LAND / f"sap/po/{m}"
         write_csv(folder / f"EKPO_{m}.csv", rows)
-        manifest(folder / f"_MANIFEST_EKPO_{m}.json", f"EKPO_{m}.csv", rows, "MENGE")
+        manifest(folder / f"MANIFEST_EKPO_{m}.json", f"EKPO_{m}.csv", rows, "MENGE")
     planted["po_files"] = len(months)
 
     # Goods receipts by posting month, plus 20 orphan receipts; one month's second batch arrives late (holdback).
@@ -208,7 +208,7 @@ def export_sap_po():
         write_csv(folder / f"MSEG_{m}.csv", clean(main))
         if late:
             write_csv(HOLD / f"sap/gr/{m}/MSEG_{m}_2.csv", clean(late))
-        manifest(folder / f"_MANIFEST_MSEG_{m}.json", f"MSEG_{m}.csv + MSEG_{m}_2.csv" if late else f"MSEG_{m}.csv",
+        manifest(folder / f"MANIFEST_MSEG_{m}.json", f"MSEG_{m}.csv + MSEG_{m}_2.csv" if late else f"MSEG_{m}.csv",
                  clean(rows), "MENGE")
         if late:
             planted["gr_late_file"] = {"month": m, "rows": len(late), "held_back": f"holdback/sap/gr/{m}/MSEG_{m}_2.csv"}
@@ -251,7 +251,7 @@ def export_plm():
         old_cage[s] = oc
         supersession.append(dict(old_cage=oc, new_cage=sup.loc[s, "cage_code"], effective=iso(T - D(days=400)),
                                  reason="CAGE reassigned after facility move"))
-    write_jsonl(LAND / "plm/cage_supersession.jsonl", supersession)
+    write_jsonl(LAND / "plm/cage_supersession/cage_supersession.jsonl", supersession)
     planted["plm_superseded_cage_suppliers"] = len(old_cage_sups)
 
     items, n_pn = [], 0
@@ -283,7 +283,7 @@ def export_plm():
     planted["plm_mfr_pn_format_noise"] = n_pn
 
     # The two new decoys' suppliers are not in SAP: they reach the vendor master through a PLM-only supplier list.
-    write_jsonl(LAND / "plm/external_suppliers.jsonl",
+    write_jsonl(LAND / "plm/external_suppliers/external_suppliers.jsonl",
                 [dict(cage=x["cage"], name=x["supplier_name"], status="Approved (PLM only, no SAP vendor)") for x in DC.NEW_DECOYS])
 
     bom = [dict(assembly_id=a.assembly_id, assembly_name=a.assembly_name,
@@ -509,7 +509,7 @@ def export_meridian():
             if c.endswith("_date"):
                 df2[c] = pd.to_datetime(df2[c]).dt.date
         df2.to_parquet(folder / "part-00000.parquet", index=False)
-    (LAND / "meridian/_DELIVERY.json").write_text(json.dumps({
+    (LAND / "meridian/DELIVERY.json").write_text(json.dumps({
         "provider": "Meridian Risk Intelligence (fictional)", "delivery": "Simulated Open Sharing feed",
         "as_of": as_of, "datasets": ["financial_risk", "firmographics"]}, indent=2))
 
@@ -519,7 +519,7 @@ def write_registry():
     systems = [dict(r._asdict()) for r in G.source_systems.drop(columns=[], errors="ignore").itertuples(index=False)]
     folders = {"SAP S/4HANA": ["sap/"], "Teamcenter": ["plm/"], "MES": ["mes/"], "Primavera P6": ["p6/"], "QMS": ["qms/"],
                "Supplier portal": ["portal/"], "Meridian": ["meridian/"]}
-    (LAND / "_registry.json").write_text(json.dumps({
+    (LAND / "registry.json").write_text(json.dumps({
         "demo_today": iso(T), "base_today": iso(C.BASE_TODAY), "shift_days": C.SHIFT.days, "seed": C.SEED,
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "supplier_id_rule": "supplier_id = 'SUP-' || lpad(cast(LIFNR as int) - 100000, 4, '0')",
