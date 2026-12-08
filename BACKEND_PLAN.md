@@ -574,3 +574,32 @@ Everything lands under `/Volumes/rahul_rokkam/halcyon_scm_v2/landing/<system>/`.
 
 ### 3.4 Live arrival
 Hold back one portal day for a live "new notice arrives" run (B11 file-arrival trigger). Recommendation: hold back a **non-hero** notice, so the hero delay notice is already in place when the demo starts and a failed live trigger can't break the story.
+
+## 4. B03 pipeline design (DRAFT, awaiting approval)
+
+**Shape.** One serverless SQL pipeline in `halcyon_scm_v2`, with three layers:
+- **bronze:** one streaming table per source file type, read with Auto Loader. Every row carries `_source_file` and `_ingested_at`.
+- **silver:** materialized views that cast, trim, conform and deduplicate, plus quarantine views. The data is small, and "latest file wins" and dedup need the full set, so MVs are simpler than streaming CDC here.
+- **gold:** materialized views with the exact names and columns of the data contract, and PK/FK declared in the definitions.
+
+### 4.1 Quality rules (planted count → proposed action)
+
+| # | Table | Rule | Planted | Proposed | Why |
+|---|---|---|---:|---|---|
+| R1 | silver_po_lines | promise date present (`EINDT`) | 80 | **DROP → quarantine** | A line with no promise date can't be measured on time |
+| R2 | silver_po_lines | quantity > 0 | 12 | **DROP → quarantine** | Bad entries; would distort spend and OTD |
+| R3 | silver_po_lines | duplicate (EBELN, EBELP) from a re-sent file | 160 | **dedup (keep first landed)**, counted | Re-sent month; not an error in the data itself |
+| R4 | silver_po_lines | supplier exists in vendor master | 0 | **WARN** | Should never fire; visible if it does |
+| R5 | silver_po_lines | part exists in PLM | 0 | **WARN** | Same |
+| R6 | silver_receipts | receipt matches a PO line | 20 | **DROP → quarantine** | Orphans can't be attributed to a supplier |
+| R7 | silver_suppliers | CAGE and DUNS present | 0 | **WARN** | DUNS is the Meridian join key |
+| R8 | silver_parts | PLM CAGE resolves to a vendor (directly or via supersession) | 3 via supersession, 2 PLM-only | **WARN** | Shows conforming at work; unresolved parts stay visible |
+| R9 | silver_parts | approved vendor list not empty | 0 | **FAIL** | Every part must have a source, or sourcing logic breaks |
+| R10 | silver_inventory | quantity on hand >= 0 | 0 | **DROP → quarantine** | |
+| R11 | silver_schedule | every P6 relationship has both activities | 0 | **FAIL** | The B04 critical-path engine must not run on a broken network |
+| R12 | silver_emails | body and received_at present | 0 | **DROP → quarantine** | |
+| R13 | silver_meridian | one row per DUNS per as_of | 0 | **FAIL** | A duplicate would double-count supplier risk |
+| R14 | recon_po / recon_gr | manifest record count and quantity total = landed | 1 BREAK (held-back GR batch) | **WARN, status RECONCILED / BREAK** | The late file must be visible, not block the update |
+
+### 4.2 Gold
+These are the gold tables in the contract (§2). `inventory_index.transferable` is derived from the 120-day rule: no reservation needed within 120 days of `demo_today`. A `demo_calendar` table (one row: `demo_today`) makes the date available to SQL, the app and the answer key.
