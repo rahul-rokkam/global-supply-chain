@@ -54,3 +54,9 @@ resources:
           spark_python_task:
             python_file: ../src/schedule/schedule_engine.py
             parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}"]
+        - task_key: semantics
+          depends_on: [{task_key: schedule_engine}, {task_key: evaluate}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/semantics/semantics.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}"]

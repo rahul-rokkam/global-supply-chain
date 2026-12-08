@@ -7,7 +7,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data_gen"))
 import config as C  # noqa: E402
 from databricks.sdk import WorkspaceClient  # noqa: E402
 
-SID = (Path(__file__).parent / "space_id.txt").read_text().strip()
+# --space-file space_id_v2.txt targets the v2 backend space (B07); default is the live space.
+_args = [a for a in sys.argv[1:]]
+_sf = "space_id.txt"
+if "--space-file" in _args:
+    i = _args.index("--space-file"); _sf = _args[i + 1]; del _args[i:i + 2]; sys.argv = [sys.argv[0], *_args]
+SID = (Path(__file__).parent / _sf).read_text().strip()
 HERO = [
     "How does the Corvane IMU delay affect our Lot 1 milestone?",
     "Find form-fit-function equivalents of IMU-T7 anywhere in the company using datasheets, NSN, and qualification records.",

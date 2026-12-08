@@ -147,7 +147,12 @@ PROJ_SCHEMA = """milestone_id STRING, scenario_id STRING, activity_id STRING, ac
 
 def write(rows, schema, name, comment, cols):
     df = spark.createDataFrame(rows, schema)
-    df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(f"{S}.{name}")
+    exists = bool(spark.sql(f"SHOW TABLES IN {S} LIKE '{name}'").collect())
+    if exists and [f.name for f in spark.table(f"{S}.{name}").schema.fields] == df.columns:
+        df.createOrReplaceTempView("_out")  # keep keys, tags and grants (B07 adds the keys)
+        spark.sql(f"INSERT OVERWRITE {S}.{name} SELECT * FROM _out")
+    else:
+        df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(f"{S}.{name}")
     q = lambda t: "'" + t.replace("\\", "\\\\").replace("'", "\\'") + "'"
     spark.sql(f"COMMENT ON TABLE {S}.{name} IS {q(comment)}")
     for c, txt in cols.items():
