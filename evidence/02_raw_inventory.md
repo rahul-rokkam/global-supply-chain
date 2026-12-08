@@ -1,6 +1,6 @@
 # B02 raw inventory
 
-Generated 2026-12-08 00:08 UTC by tools/raw_inventory.py from the live workspace (volume listing) and the local build it was uploaded from.
+Generated 2026-12-08 02:05 UTC by tools/raw_inventory.py from the live workspace (volume listing) and the local build it was uploaded from.
 
 This proves the raw source-system exports landed, shows what each looks like, and lists the planted mess with counts. The last section recomputes every fixed story number from these raw files alone.
 
@@ -10,22 +10,22 @@ This proves the raw source-system exports landed, shows what each looks like, an
 
 | Folder | Files | KB |
 |---|---:|---:|
-| `_registry.json` | 1 | 2 |
 | `docs` | 10 | 29 |
-| `meridian/_DELIVERY.json` | 1 | 0 |
+| `meridian/DELIVERY.json` | 1 | 0 |
 | `meridian/financial_risk` | 1 | 14 |
 | `meridian/firmographics` | 1 | 20 |
 | `mes/materials` | 1 | 2 |
 | `mes/work_orders` | 1 | 5 |
 | `p6` | 1 | 21 |
 | `plm/bom` | 1 | 1 |
-| `plm/cage_supersession.jsonl` | 1 | 0 |
+| `plm/cage_supersession` | 1 | 0 |
 | `plm/documents` | 1 | 3 |
 | `plm/ecn` | 1 | 6 |
-| `plm/external_suppliers.jsonl` | 1 | 0 |
+| `plm/external_suppliers` | 1 | 0 |
 | `plm/items` | 1 | 1,059 |
 | `portal/inbox` | 36 | 18 |
 | `qms` | 31 | 68 |
+| `registry.json` | 1 | 2 |
 | `sap/gr` | 60 | 807 |
 | `sap/material` | 1 | 64 |
 | `sap/po` | 60 | 1,996 |
