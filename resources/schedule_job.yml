@@ -65,4 +65,5 @@ resources:
           environment_key: default
           spark_python_task:
             python_file: ../src/semantics/semantics.py
-            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}"]
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}", "--workspace_id", "${var.workspace_id}",
+                         "--llm_endpoint", "${var.llm_endpoint}", "--embedding_endpoint", "${var.embedding_endpoint}"]

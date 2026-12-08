@@ -380,6 +380,12 @@ def export_mes_p6():
     wos = pd.concat([wos, pd.DataFrame(extra_wo)], ignore_index=True)
     mats = pd.concat([mats, pd.DataFrame(extra_mat)], ignore_index=True)
     milestones = pd.concat([milestones, pd.DataFrame(extra_ms)], ignore_index=True)
+    # B10: the customer's source selection decision, 46 days after demo_today (the app used to type this date in).
+    # No logic ties, so it never moves the Lot 1 critical path. No RNG draws.
+    milestones = pd.concat([milestones, pd.DataFrame([dict(
+        milestone_id="MS-VGP-SSD", program_id=C.HERO_PROGRAM, milestone_name="Source selection decision (Missile Defense Agency)",
+        due_date=T + D(days=46), source_selection_factor="Award decision",
+        description="Customer source selection decision. Lot 1 production readiness is an evaluated factor.")])], ignore_index=True)
     planted["mes_noise_work_orders"] = len(extra_wo)
 
     pn = dict(zip(parts.part_id, parts.part_number))

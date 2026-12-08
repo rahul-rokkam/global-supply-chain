@@ -1,6 +1,7 @@
 import { createBrowserRouter, RouterProvider, NavLink, Outlet } from 'react-router';
 import { useEffect, useState } from 'react';
 import { DemoProvider, useDemo } from './lib/store';
+import { FactsProvider } from './lib/facts';
 import { PERSONA, POLICIES } from './lib/governance';
 import { replayEnabled, setReplay } from './lib/genie';
 import { sessionSince } from './lib/session';
@@ -106,7 +107,9 @@ export default function App() {
   useEffect(() => { document.body.classList.add('gsc'); void sessionSince().catch(() => undefined); }, []);
   return (
     <DemoProvider>
+      <FactsProvider>
       <RouterProvider router={router} />
+      </FactsProvider>
     </DemoProvider>
   );
 }

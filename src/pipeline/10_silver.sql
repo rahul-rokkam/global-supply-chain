@@ -150,6 +150,7 @@ COMMENT 'P6 activities from the latest schedule export: milestones, work orders 
 AS
 WITH e AS (
   SELECT *, to_date(regexp_extract(_source_file, '(\\d{8})\\.xml$', 1), 'yyyyMMdd') AS export_date FROM bronze_p6_export
+  QUALIFY row_number() OVER (PARTITION BY _source_file ORDER BY _ingested_at DESC) = 1  -- a re-delivered export replaces the earlier copy
 ),
 a AS (SELECT export_date, explode(Activities.Activity) AS x FROM e WHERE export_date = (SELECT max(export_date) FROM e))
 SELECT x._Id AS activity_id, x._Type AS activity_type, x._WBS AS program_id, x.Name AS activity_name,
@@ -167,6 +168,7 @@ COMMENT 'P6 logic links from the latest schedule export, with the activity type 
 AS
 WITH e AS (
   SELECT *, to_date(regexp_extract(_source_file, '(\\d{8})\\.xml$', 1), 'yyyyMMdd') AS export_date FROM bronze_p6_export
+  QUALIFY row_number() OVER (PARTITION BY _source_file ORDER BY _ingested_at DESC) = 1  -- a re-delivered export replaces the earlier copy
 ),
 r AS (SELECT explode(Relationships.Relationship) AS x FROM e WHERE export_date = (SELECT max(export_date) FROM e))
 SELECT r.x._Predecessor AS predecessor, r.x._Successor AS successor, r.x._Type AS link_type,

@@ -66,7 +66,7 @@ CONSUMPTION = ["programs", "suppliers", "parts_master", "po_lines", "inventory_i
                "wo_materials", "schedule_dependencies", "schedule_scenarios", "milestone_impact", "schedule_projection",
                "supplier_emails", "documents", "part_spec_extract", "part_equivalence", "part_equivalence_evidence",
                "quality_escapes", "meridian_supplier_financial_risk", "meridian_firmographics", "source_systems",
-               "assemblies", "glossary", "ontology_entities", "ontology_relationships",
+               "assemblies", "glossary", "ontology_entities", "ontology_relationships", "ai_gateway_usage", "demo_calendar", "metric_view_fields",
                "mv_milestone_readiness", "mv_inventory_availability", "mv_supplier_performance"]
 existing = {r.tableName for r in spark.sql(f"SHOW TABLES IN {FQ}").collect()}
 spark.sql(f"GRANT USE SCHEMA ON SCHEMA {FQ} TO `{args.app_sp}`")

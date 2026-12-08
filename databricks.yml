@@ -33,6 +33,9 @@ variables:
   embedding_endpoint:
     description: Embedding endpoint for Vector Search managed embeddings (B06)
     default: databricks-gte-large-en
+  workspace_id:
+    description: Workspace id (filters AI Gateway usage to this workspace)
+    default: "<workspace-id>"
   app_sp:
     description: Application id of the halcyon-mission-control app service principal (B08 entitlements, grants)
     default: <app-sp-application-id>

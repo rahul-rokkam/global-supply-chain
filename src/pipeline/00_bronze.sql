@@ -100,7 +100,7 @@ FROM STREAM read_files('${landing_path}/mes/materials/', format => 'csv', header
 CREATE OR REFRESH STREAMING TABLE bronze_p6_export
 COMMENT 'Primavera P6 schedule exports (XML), one row per export: activities (milestones, work orders, material receipts) and logic links.'
 AS SELECT *, _metadata.file_path AS _source_file, current_timestamp() AS _ingested_at
-FROM STREAM read_files('${landing_path}/p6/', format => 'xml', rowTag => 'P6Export', inferColumnTypes => false,
+FROM STREAM read_files('${landing_path}/p6/', format => 'xml', rowTag => 'P6Export', inferColumnTypes => false, allowOverwrites => true,
   schemaHints => 'Activities STRUCT<Activity: ARRAY<STRUCT<_Id: STRING, _Type: STRING, _WBS: STRING, Name: STRING, Duration: STRING, PlannedStart: STRING, PlannedFinish: STRING, TargetFinish: STRING, UDF: ARRAY<STRUCT<_Name: STRING, _VALUE: STRING>>>>>, Relationships STRUCT<Relationship: ARRAY<STRUCT<_Predecessor: STRING, _Successor: STRING, _Type: STRING, _Lag: STRING>>>');
 
 CREATE OR REFRESH STREAMING TABLE bronze_qms_ncr

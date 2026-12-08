@@ -20,6 +20,9 @@ from pyspark.sql import SparkSession
 p = argparse.ArgumentParser()
 p.add_argument("--catalog", required=True)
 p.add_argument("--schema", required=True)
+p.add_argument("--workspace_id", required=True)
+p.add_argument("--llm_endpoint", required=True)
+p.add_argument("--embedding_endpoint", required=True)
 args = p.parse_args()
 CAT, SCH = args.catalog, args.schema
 S = f"`{CAT}`.`{SCH}`"
@@ -203,6 +206,18 @@ for name, (_, yaml) in MV.items():
         spark.sql(f"DROP TABLE {S}.{name}")
     spark.sql(f"CREATE OR REPLACE VIEW {S}.{name} WITH METRICS LANGUAGE YAML AS $$\n{yaml.strip()}\n$$")
 TYPES.update({n: "METRIC_VIEW" for n in MV})
+# Metric view fields as a table (information_schema.views does not list metric views): what the app's
+# "Knowledge used" popup shows. Parsed from the same YAML that defines the views.
+import yaml  # noqa: E402
+mv_rows = []
+for name, (owner, y) in MV.items():
+    d = yaml.safe_load(y)
+    for field_kind in ("measure", "dimension"):
+        for item in d.get(field_kind + "s", []):
+            mv_rows.append((name, owner, d.get("comment"), field_kind, item["name"], item["expr"], item.get("comment")))
+spark.createDataFrame(mv_rows, "metric_view STRING, owner STRING, view_comment STRING, kind STRING, name STRING, expr STRING, comment STRING") \
+    .write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(f"{S}.metric_view_fields")
+TYPES["metric_view_fields"] = "MANAGED"
 
 # ---------------------------------------------------------------- 3. glossary
 due = lot1["d"]
@@ -327,6 +342,20 @@ for name, cols, comment, select in (
         spark.sql(f"DROP TABLE {S}.{name}")
     spark.sql(f"CREATE TABLE IF NOT EXISTS {S}.{name} ({cols}) COMMENT {q(comment)}")
     spark.sql(f"INSERT OVERWRITE {S}.{name} {select}")
+
+# ---------------------------------------------------------------- 6. AI Gateway usage (B10 badge)
+# Usage tracking is on for the Foundation Model endpoints the backend calls; publish this workspace's usage by the
+# backend identity (the job runs as it) so the app can show it without system-table grants.
+spark.sql(f"""CREATE OR REPLACE TABLE {S}.ai_gateway_usage
+COMMENT 'AI Gateway usage tracking (system.serving.endpoint_usage) for the model endpoints the backend calls, last 30 days, this workspace, backend identity only.'
+AS SELECT e.endpoint_name, count(*) AS requests, sum(u.input_token_count) AS input_tokens, sum(u.output_token_count) AS output_tokens,
+          max(u.request_time) AS last_request, 30 AS window_days
+FROM system.serving.endpoint_usage u JOIN system.serving.served_entities e ON e.served_entity_id = u.served_entity_id
+WHERE u.workspace_id = '{args.workspace_id}' AND u.requester = current_user()
+  AND e.endpoint_name IN ('{args.llm_endpoint}', '{args.embedding_endpoint}')
+  AND u.request_time >= current_timestamp() - INTERVAL 30 DAYS
+GROUP BY e.endpoint_name""")
+TYPES["ai_gateway_usage"] = "MANAGED"
 
 c = lambda sql: spark.sql(sql).collect()[0][0]
 print(json.dumps({"task": "semantics", "demo_today": cal, "keys_added": added,
