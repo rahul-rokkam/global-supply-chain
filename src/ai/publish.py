@@ -70,7 +70,7 @@ else:
       CONSTRAINT pk_supplier_emails PRIMARY KEY (email_id),
       CONSTRAINT fk_em_supplier FOREIGN KEY (supplier_id) REFERENCES {S}.suppliers
     )
-    COMMENT 'Supplier notices from the portal and inbox. category, priority and x_* are extracted by AI on arrival (B05: ai_query on the endpoint in ai_model, strict JSON schema); delay days and the HDS part number are derived from the extracted fields.'
+    COMMENT 'Supplier notices from the portal and inbox. category, priority and x_* are extracted by AI on arrival (ai_query on the endpoint in ai_model, strict JSON schema); delay days and the HDS part number are derived from the extracted fields.'
     AS
     WITH x AS (
       SELECT email_id, model, prompt_version, extracted_at, error, from_json(response, '{EMAIL_STRUCT}') AS j
@@ -128,7 +128,7 @@ else:
       CONSTRAINT fk_pse_part FOREIGN KEY (part_id) REFERENCES {S}.parts_master,
       CONSTRAINT fk_pse_doc FOREIGN KEY (source_doc_id) REFERENCES {S}.documents
     )
-    COMMENT 'Spec attributes extracted by AI from supplier datasheet PDFs (B05), in canonical units so equal specs compare equal.'
+    COMMENT 'Spec attributes extracted by AI from supplier datasheet PDFs, in canonical units so equal specs compare equal.'
     AS
     WITH x AS (
       SELECT doc_id, part_id, model, prompt_version, from_json(response, '{SPEC_STRUCT}') AS j

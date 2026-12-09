@@ -9,18 +9,31 @@ export type Facts = QueryRegistry['demo_facts']['result'][number];
 
 interface FactsCtx {
   f: Facts | null;
+  /** Ontology counts from ontology_entities / ontology_relationships. */
+  onto: { entities: number; relationships: number } | null;
+  ontology: QueryRegistry['ontology']['result'] | null;
   loading: boolean;
   error: string | null;
 }
 
-const Ctx = createContext<FactsCtx>({ f: null, loading: true, error: null });
+const Ctx = createContext<FactsCtx>({ f: null, onto: null, ontology: null, loading: true, error: null });
 
 export function FactsProvider({ children }: { children: ReactNode }) {
   const q = useAnalyticsQuery('demo_facts', {});
-  const value = useMemo<FactsCtx>(
-    () => ({ f: q.data?.[0] ?? null, loading: q.loading, error: q.error ? String(q.error) : null }),
-    [q.data, q.loading, q.error],
-  );
+  const o = useAnalyticsQuery('ontology', {});
+  const value = useMemo<FactsCtx>(() => {
+    const ontology = o.data ?? null;
+    const onto = ontology
+      ? { entities: ontology.filter((r) => r.kind === 'entity').length, relationships: ontology.filter((r) => r.kind === 'relationship').length }
+      : null;
+    const raw = q.data?.[0];
+    // JSON rows carry numbers and booleans as strings; coerce once here so callers can compare and compute.
+    const f = raw
+      ? (Object.fromEntries(Object.entries(raw).map(([k, x]) => [k,
+          typeof x === 'string' && /^-?\d+(\.\d+)?$/.test(x) ? Number(x) : x === 'true' ? true : x === 'false' ? false : x])) as Facts)
+      : null;
+    return { f, onto, ontology, loading: q.loading, error: q.error ? String(q.error) : null };
+  }, [q.data, q.loading, q.error, o.data]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

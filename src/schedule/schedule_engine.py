@@ -160,13 +160,13 @@ def write(rows, schema, name, comment, cols):
 
 
 write(impact_rows, IMPACT_SCHEMA, "milestone_impact",
-      "Projected Lot 1 completion per supply scenario, computed by the B04 schedule engine (P6 forward pass).",
+      "Projected Lot 1 completion per supply scenario, computed by the schedule engine (P6 forward pass).",
       {"days_late": "Days the projected Lot 1 completion falls after the milestone due date (0 if on time).",
        "schedule_margin_days": "Positive = days of margin before the milestone; negative = days late.",
        "critical_path": "Driving path from the IMU receipt to the milestone, in order (P6 activity ids).",
        "receipt_basis": "Where the scenario IMU receipt date comes from."})
 write(proj_rows, PROJ_SCHEMA, "schedule_projection",
-      "Early start and finish of every activity on the milestone network, per supply scenario (B04 schedule engine).",
+      "Early start and finish of every activity on the milestone network, per supply scenario (schedule engine).",
       {"driving_predecessor": "The predecessor whose link sets this activity's early start.",
        "path_seq": "Position on the critical path (1 = IMU receipt); NULL if not on it."})
 

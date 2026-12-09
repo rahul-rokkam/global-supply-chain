@@ -41,7 +41,11 @@ perf AS (SELECT supplier_id,
          FROM rahul_rokkam.halcyon_scm_v2.mv_supplier_performance WHERE supplier_id IN ('SUP-0117', 'SUP-0042') GROUP BY supplier_id),
 risk AS (SELECT s.supplier_id, r.financial_stress_class FROM rahul_rokkam.halcyon_scm_v2.suppliers s
          JOIN rahul_rokkam.halcyon_scm_v2.meridian_supplier_financial_risk r ON r.duns = s.duns WHERE s.supplier_id IN ('SUP-0117', 'SUP-0042')),
-progs AS (SELECT count(*) AS programs_searched FROM rahul_rokkam.halcyon_scm_v2.programs)
+progs AS (SELECT count(*) AS programs_searched FROM rahul_rokkam.halcyon_scm_v2.programs),
+docs AS (SELECT max(CASE WHEN doc_id = 'DOC-DN-22817' THEN file_path END) AS notice_path FROM rahul_rokkam.halcyon_scm_v2.documents),
+ecn AS (SELECT max(d.title) AS ecn_ref FROM rahul_rokkam.halcyon_scm_v2.part_equivalence_evidence e
+        JOIN rahul_rokkam.halcyon_scm_v2.documents d ON d.doc_id = e.source_doc_id
+        WHERE e.target_part_id = 'PRT-VGP-0007' AND e.candidate_part_id = (SELECT donor_part_id FROM pe) AND e.signal = 'Engineering approval')
 SELECT CAST(t.demo_today AS STRING) AS demo_today,
   CAST(ms.award_date AS STRING) AS award_date, datediff(ms.award_date, t.demo_today) AS days_to_award,
   CAST(ms.lot1_due AS STRING) AS lot1_due, datediff(ms.lot1_due, t.demo_today) AS days_to_lot1,
@@ -53,7 +57,7 @@ SELECT CAST(t.demo_today AS STRING) AS demo_today,
   em.x_expedite_possible AS expedite_text, em.x_confidence AS notice_confidence,
   part.nsn, part.scd_number, part.single_source,
   pe.donor_spn, pe.donor_hds_pn, pe.donor_program, pe.match_pct, pe.donor_proposed, inv.donor_site, CAST(inv.donor_qty AS INT) AS donor_qty,
-  spec.specs_compared, spec.specs_exact, progs.programs_searched,
+  spec.specs_compared, spec.specs_exact, progs.programs_searched, docs.notice_path, regexp_extract(ecn.ecn_ref, '(ECN-[0-9-]+)', 1) AS ecn_ref,
   CAST(round(c.otd_prior_12m) AS INT) AS corvane_otd_prior_12m, CAST(round(c.otd_12m) AS INT) AS corvane_otd_12m,
   CAST(round(c.otd_24m) AS INT) AS corvane_otd_24m, CAST(round(c.otd_prior_12m) - round(c.otd_12m) AS INT) AS corvane_otd_drop,
   CAST(c.escapes_24m AS INT) AS corvane_escapes_24m, CAST(c.programs_supported AS INT) AS corvane_programs,
@@ -61,5 +65,6 @@ SELECT CAST(t.demo_today AS STRING) AS demo_today,
   CAST(b.escapes_24m AS INT) AS brightwater_escapes_24m, CAST(b.programs_supported AS INT) AS brightwater_programs,
   cr.financial_stress_class AS corvane_stress, br.financial_stress_class AS brightwater_stress
 FROM t CROSS JOIN ms CROSS JOIN sc CROSS JOIN em CROSS JOIN pe CROSS JOIN inv CROSS JOIN spec CROSS JOIN part CROSS JOIN progs
+  CROSS JOIN docs CROSS JOIN ecn
 LEFT JOIN perf c ON c.supplier_id = 'SUP-0117' LEFT JOIN perf b ON b.supplier_id = 'SUP-0042'
 LEFT JOIN risk cr ON cr.supplier_id = 'SUP-0117' LEFT JOIN risk br ON br.supplier_id = 'SUP-0042'

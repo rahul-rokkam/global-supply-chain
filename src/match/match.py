@@ -51,7 +51,7 @@ def publish_table(name, cols, comment, select):
 # ---------------------------------------------------------------- 1. search text
 spark.sql(f"""CREATE TABLE IF NOT EXISTS {S}.part_search_text (
   part_id STRING NOT NULL, program_id STRING, text STRING, CONSTRAINT pk_part_search_text PRIMARY KEY (part_id))
-  COMMENT 'B06 text per part for Vector Search: nomenclature, part numbers, supplier, PO line text, datasheet text.'
+  COMMENT 'Text per part for Vector Search: nomenclature, part numbers, supplier, PO line text, datasheet text.'
   TBLPROPERTIES (delta.enableChangeDataFeed = true)""")
 spark.sql(f"""MERGE INTO {S}.part_search_text t USING (
   SELECT p.part_id, p.program_id,
@@ -193,7 +193,7 @@ spark.sql(SIGNALS).createOrReplaceTempView("sig")
 publish_table("part_equivalence_evidence", """target_part_id STRING NOT NULL, candidate_part_id STRING NOT NULL,
   signal STRING NOT NULL, matched BOOLEAN, points DOUBLE, max_points DOUBLE, detail STRING, source_doc_id STRING,
   CONSTRAINT pk_part_equivalence_evidence PRIMARY KEY (target_part_id, candidate_part_id, signal)""",
-  "B06 named match signals per target and candidate part: points, detail and the source document behind each.", f"""
+  "Named match signals per target and candidate part: points, detail and the source document behind each.", f"""
 SELECT target_part_id, candidate_part_id, signal, matched, points, max_points, detail, source_doc_id FROM sig
 LATERAL VIEW stack(6,
   'NSN cross-reference', nsn_match, CASE WHEN nsn_match THEN 16D ELSE 0D END, 16D,
@@ -228,7 +228,7 @@ publish_table("part_equivalence", f"""target_part_id STRING NOT NULL, candidate_
   CONSTRAINT pk_part_equivalence PRIMARY KEY (target_part_id, candidate_part_id),
   CONSTRAINT fk_pe_target FOREIGN KEY (target_part_id) REFERENCES {S}.parts_master,
   CONSTRAINT fk_pe_candidate FOREIGN KEY (candidate_part_id) REFERENCES {S}.parts_master""",
-  "B06 ranked equivalent candidates per long-lead single-source part. match_score = points / 100 from part_equivalence_evidence (deterministic SQL). AI proposes; engineering approves.", f"""
+  "Ranked equivalent candidates per long-lead single-source part. match_score = points / 100 from part_equivalence_evidence (deterministic SQL). AI proposes; engineering approves.", f"""
 WITH s AS (
   SELECT e.target_part_id, e.candidate_part_id, sum(e.points) AS pts,
          max(CASE WHEN e.signal = 'NSN cross-reference' THEN e.matched END) AS nsn_match,
@@ -256,7 +256,7 @@ FROM r JOIN {S}.parts_master p ON p.part_id = r.candidate_part_id""")
 # ---------------------------------------------------------------- 5. explanation (proposed rank-1 only, cached)
 spark.sql(f"""CREATE TABLE IF NOT EXISTS {S}.eq_explanations (target_part_id STRING, candidate_part_id STRING,
   evidence_hash STRING, model STRING, created_at TIMESTAMP, explanation STRING, error STRING)
-  COMMENT 'B06 LLM explanation of the top proposed equivalent, grounded in its evidence rows; cached by evidence hash.'""")
+  COMMENT 'LLM explanation of the top proposed equivalent, grounded in its evidence rows; cached by evidence hash.'""")
 EV = f"""SELECT e.target_part_id, e.candidate_part_id,
   concat_ws('\\n', sort_array(collect_list(concat('- ', e.signal, ' (', CAST(e.points AS INT), '/', CAST(e.max_points AS INT), ' pts): ', e.detail)))) AS ev
   FROM {S}.part_equivalence_evidence e JOIN {S}.part_equivalence q USING (target_part_id, candidate_part_id)

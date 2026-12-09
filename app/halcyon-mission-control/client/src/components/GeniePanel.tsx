@@ -1,13 +1,15 @@
+import { useAnalyticsQuery } from '@databricks/appkit-ui/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { detectIntent, SCRIPTS, type Intent } from '../lib/demo';
+import { detectIntent, scriptsFor, type Intent } from '../lib/demo';
 import { askGenie, loadRecording, replayEnabled, saveRecording, type GenieResult, type GenieTable } from '../lib/genie';
-import { isMasked, PERSONA } from '../lib/governance';
+import { isMasked, PERSONA, usePolicies } from '../lib/governance';
 import { useDemo } from '../lib/store';
 import { OntologyGraph } from './OntologyGraph';
 import { MatchCard, CompareCard } from './ActionCards';
 import { GenieMark, Lock } from './icons';
-import { knowledgeFor, SCHEMA } from '../lib/knowledge';
+import { useKnowledge } from '../lib/knowledge';
+import { useFacts } from '../lib/facts';
 
 interface Run { id: number; question: string; intent: Intent }
 
@@ -39,6 +41,11 @@ export function GeniePanel() {
   }, [draft, busy, genieOpen]);
 
   // Stay mounted while closed so finished questions are kept, not re-asked on reopen.
+  // AI Gateway usage tracking for the models the backend calls (ai_gateway_usage, published by the semantics task).
+  const usage = useAnalyticsQuery('ai_usage', {});
+  const gatewayTitle = (usage.data ?? []).length
+    ? 'AI Gateway usage tracking, last 30 days: ' + (usage.data ?? []).map((u) => `${u.endpoint_name} ${Number(u.requests).toLocaleString()} requests, ${(Number(u.input_tokens) + Number(u.output_tokens)).toLocaleString()} tokens`).join('; ')
+    : 'AI Gateway usage tracking is on for the model endpoints';
   return (
     <div style={genieOpen ? undefined : { display: 'none' }}>
       <div className="gp-scrim" onClick={closeGenie} />
@@ -47,7 +54,7 @@ export function GeniePanel() {
           <div className="gp-mark"><GenieMark /></div>
           <div style={{ flex: 1 }}>
             <div className="gp-title">Genie <span className="badge bad">Supply chain</span></div>
-            <div className="gp-sub">Governed by Unity Catalog · via Unity AI Gateway</div>
+            <div className="gp-sub">Governed by Unity Catalog · <span title={gatewayTitle} style={{ cursor: 'help' }}>via Unity AI Gateway</span></div>
           </div>
           <button className="btn ghost" onClick={newInvestigation}>↻ New investigation</button>
           <button className="btn ghost" onClick={closeGenie} aria-label="Close">✕</button>
@@ -84,7 +91,8 @@ const T_SUBQ = 950;
 const T_SYNTH = 1300;
 
 function RunView({ run, conv, scrollRef, onDone }: { run: Run; conv: React.MutableRefObject<string | undefined>; scrollRef: React.RefObject<HTMLDivElement | null>; onDone: () => void }) {
-  const script = SCRIPTS[run.intent];
+  const { f, onto } = useFacts();
+  const script = scriptsFor(f, onto)[run.intent];
   const [t0] = useState(() => performance.now());
   const [now, setNow] = useState(0);
   const [result, setResult] = useState<GenieResult | null>(null);
@@ -136,6 +144,8 @@ function RunView({ run, conv, scrollRef, onDone }: { run: Run; conv: React.Mutab
   const sqVisible = now < tQuery ? 0 : Math.min(script.subqueries.length, Math.floor((now - tQuery) / T_SUBQ) + 1);
   const mainTable = result?.queries.find((q) => q.table)?.table;
   const nQueries = result ? Math.max(result.queries.length, script.subqueries.length) : sqVisible;
+  // Distinct tables in the SQL Genie ran (was a typed-in "+3").
+  const nTables = new Set((result?.queries ?? []).flatMap((q) => [...(q.sql ?? '').matchAll(/halcyon_scm(?:_v2)?`?\.`?([a-z0-9_]+)/gi)].map((m) => m[1].toLowerCase()))).size;
 
   const phase = error ? 'error' : finished ? 'done' : now >= tSynth ? 'synth' : now >= tQuery ? 'query' : now >= tResolve ? 'resolve' : now >= tOnto ? 'onto' : 'interpret';
   const state = (p: string, order: string[]) => {
@@ -167,7 +177,7 @@ function RunView({ run, conv, scrollRef, onDone }: { run: Run; conv: React.Mutab
         <div className="trace-status" style={phase === 'done' && !expanded ? { borderBottom: 0, paddingBottom: 0, marginBottom: 0 } : undefined}>
           {phase === 'done' ? <span className="ic-done">✓</span> : <span className="spin" />}
           {header}
-          {(phase === 'query' || phase === 'synth' || phase === 'done') && <span className="meta">{nQueries} queries · {nQueries + 3} tables{phase !== 'done' ? ` · ${status.toLowerCase().replace(/_/g, ' ')}` : ''}</span>}
+          {(phase === 'query' || phase === 'synth' || phase === 'done') && <span className="meta">{nQueries} queries{nTables > 0 ? ` · ${nTables} table${nTables === 1 ? '' : 's'}` : ''}{phase !== 'done' ? ` · ${status.toLowerCase().replace(/_/g, ' ')}` : ''}</span>}
           {phase === 'done' && <>
             <button className="btn ghost" style={{ marginLeft: 'auto', padding: '3px 8px', fontSize: 11 }} onClick={() => setKnowOpen(true)}>📖 Glossary &amp; metrics</button>
             <button className="btn ghost" style={{ padding: '3px 8px', fontSize: 11 }} onClick={() => setExpanded((x) => !x)}>{expanded ? 'Collapse trace' : 'Show trace'}</button>
@@ -194,7 +204,7 @@ function RunView({ run, conv, scrollRef, onDone }: { run: Run; conv: React.Mutab
                   {doneRow ? <span style={{ color: 'var(--accent)' }}>✓</span> : <span className="spin" />}
                   <span className="t">{sq.title}</span>
                   <span className="tb">{sq.tables}</span>
-                  <span className="rc">{doneRow ? `${rows ?? 0} rows` : 'running'}</span>
+                  <span className="rc">{doneRow ? (rows === undefined ? 'done' : `${rows} rows`) : 'running'}</span>
                 </div>
               );
             })}
@@ -214,7 +224,8 @@ function RunView({ run, conv, scrollRef, onDone }: { run: Run; conv: React.Mutab
 
 // Business glossary, metric views and table metadata behind one answer (see lib/knowledge.ts).
 function KnowledgePopup({ run, sql, onClose }: { run: Run; sql: string[]; onClose: () => void }) {
-  const k = knowledgeFor(run.question, run.intent, sql);
+  const k = useKnowledge(run.question, run.intent, sql);
+  if (!k) return null;
   return (
     <div className="kp-scrim" onClick={onClose}>
       <div className="kp" role="dialog" aria-label="Glossary and metrics used" onClick={(e) => e.stopPropagation()}>
@@ -241,7 +252,7 @@ function KnowledgePopup({ run, sql, onClose }: { run: Run; sql: string[]; onClos
             {k.views.map((v) => (
               <div key={v.name} className="kp-mv">
                 <div className="row" style={{ justifyContent: 'space-between' }}>
-                  <span className="mono" style={{ fontSize: 12 }}>{SCHEMA}.{v.name}</span>
+                  <span className="mono" style={{ fontSize: 12 }}>{v.fqn}</span>
                   <span className="badge ok">✓ Certified</span>
                 </div>
                 {v.measures.map((m) => <div key={m.name} className="kp-measure"><span className="mono">{m.name}</span><span className="mono dim">{m.expr}</span></div>)}
@@ -256,7 +267,7 @@ function KnowledgePopup({ run, sql, onClose }: { run: Run; sql: string[]; onClos
                 <span className="mono" style={{ fontSize: 12 }}>{t.name}</span>
                 <span className="muted">{t.comment}</span>
                 <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                  <span className="dim" style={{ fontSize: 11 }}>owner {t.owner}</span>
+                  {t.owner && <span className="dim" style={{ fontSize: 11 }}>owner {t.owner}</span>}
                   {t.tags.map((g) => <span key={g} className={`badge ${g === 'certified' ? 'ok' : ''}`}>{g}</span>)}
                 </span>
               </div>
@@ -290,10 +301,8 @@ function md(text: string) {
   return parts.map((p, i) => (p.startsWith('**') ? <strong key={i}>{p.slice(2, -2)}</strong> : <span key={i}>{p}</span>));
 }
 
-const PROGRAM_COLS = ['candidate_program_id', 'program_id', 'owning_program'];
-
 export function ResultTable({ table, max = 8 }: { table: GenieTable; max?: number }) {
-  const progIdx = table.columns.findIndex((c) => PROGRAM_COLS.includes(c));
+  const { maskedColumns } = usePolicies();
   return (
     <div style={{ overflowX: 'auto' }}>
       <table className="table">
@@ -303,9 +312,8 @@ export function ResultTable({ table, max = 8 }: { table: GenieTable; max?: numbe
             <tr key={i}>
               {r.map((v, j) => {
                 const col = table.columns[j];
-                const owner = progIdx >= 0 ? r[progIdx] : null;
                 return <td key={j} className={/^-?[\d.]+$/.test(v ?? '') ? 'mono' : ''}>
-                  {isMasked(col, owner) ? <span className="masked" title="Column mask: cross-program commercials"><Lock /> masked</span> : fmt(v)}
+                  {isMasked(col, v, maskedColumns) ? <span className="masked" title="Masked by a Unity Catalog column mask"><Lock /> masked</span> : fmt(v)}
                 </td>;
               })}
             </tr>

@@ -15,7 +15,7 @@ CREATE OR REPLACE TABLE ${S}.schedule_scenarios (
   CONSTRAINT pk_schedule_scenarios PRIMARY KEY (milestone_id, scenario_id),
   CONSTRAINT fk_ss_milestone FOREIGN KEY (milestone_id) REFERENCES ${S}.milestones
 )
-COMMENT 'Supply scenarios for the Lot 1 milestone: which IMU receipt date each scenario assumes, and why. Input to the B04 schedule engine.'
+COMMENT 'Supply scenarios for the Lot 1 milestone: which IMU receipt date each scenario assumes, and why. Input to the schedule engine.'
 AS
 WITH params AS (
   SELECT 'MS-VGP-L1' AS milestone_id,

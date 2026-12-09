@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { useAnalyticsQuery } from '@databricks/appkit-ui/react';
 import { PERSONA, yes } from '../lib/governance';
+import { day, dm, useFacts, v } from '../lib/facts';
 import { useDemo, type SourcingRecord, type TransferRecord } from '../lib/store';
 
 function ActionCard({ title, eyebrow, children, footer }: { title: string; eyebrow: string; children: ReactNode; footer: ReactNode }) {
@@ -37,9 +38,12 @@ export function TransferAction({ onWritten }: { onWritten: (row: TransferRecord)
   const { setDrawer, transfer, setTransfer, setScenario } = useDemo();
   const nav = useNavigate();
   const inv = useAnalyticsQuery('donor_inventory', {});
-  const approver = inv.data?.[0]?.program_manager ?? 'Dana Whitfield';
-  const qty = 8;
-  const [justification] = useState('Corvane IMU-T7 slip (+42 days) violates Lot 1 Production Readiness (29 Jan). NU-30B is an approved alternate on SCD 7731-IMU-04 (ECN-24-0319). TALON-SR need date is Q3 2027; replenishment PO raised to Brightwater.');
+  const { f } = useFacts();
+  const approver = inv.data?.[0]?.program_manager ?? '…';
+  const qty = f?.donor_qty ?? 0;
+  const justification = f
+    ? `Corvane IMU-T7 slip (+${f.delay_days} days) violates Lot 1 Production Readiness (${dm(f.lot1_due)}). ${f.donor_spn} is an approved alternate on SCD ${f.scd_number} (${f.ecn_ref}). ${f.donor_program} stock is transferable (not needed within 120 days); replenishment PO raised to Brightwater.`
+    : '';
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const submit = async () => {
@@ -47,7 +51,7 @@ export function TransferAction({ onWritten }: { onWritten: (row: TransferRecord)
     try {
       const r = await fetch('/api/actions/transfer', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fromProgram: 'TALON-SR', toProgram: PERSONA.program, partNumber: 'TSR-NAV-3021', supplierPart: 'NU-30B (alt. for VGP-IMU-T7)', quantity: qty, needBy: '2026-12-07', chargeNumber: 'VGP-L1-4410-07', justification, approver, requestedBy: PERSONA.email }),
+        body: JSON.stringify({ fromProgram: f?.donor_program, toProgram: PERSONA.program, partNumber: f?.donor_hds_pn, supplierPart: `${f?.donor_spn} (alt. for VGP-IMU-T7)`, quantity: qty, needBy: f?.demo_today, chargeNumber: 'VGP-L1-4410-07', justification, approver, requestedBy: PERSONA.email }),
       });
       const j = (await r.json()) as TransferRecord & { error?: string };
       if (!r.ok) throw new Error(j.error ?? 'Write failed');
@@ -58,17 +62,17 @@ export function TransferAction({ onWritten }: { onWritten: (row: TransferRecord)
   };
 
   return (
-    <ActionCard eyebrow="Proposed by Genie · inter-program transfer" title="Transfer 8 IMUs from TALON-SR"
+    <ActionCard eyebrow="Proposed by Genie · inter-program transfer" title={`Transfer ${v(f?.donor_qty)} IMUs from ${v(f?.donor_program)}`}
       footer={transfer
         ? <button className="btn primary" onClick={() => { setDrawer(null); void nav('/'); }}>Back to Mission Control →</button>
-        : <><button className="btn primary" onClick={() => void submit()} disabled={busy}>{busy ? 'Writing…' : 'Submit for approval'}</button><button className="btn" onClick={() => setDrawer(null)}>Dismiss</button></>}>
+        : <><button className="btn primary" onClick={() => void submit()} disabled={busy || !f}>{busy ? 'Writing…' : 'Submit for approval'}</button><button className="btn" onClick={() => setDrawer(null)}>Dismiss</button></>}>
       {transfer ? (
         <LakebaseReceipt id={transfer.transfer_id} table="app.transfer_orders" lines={[
-          ['Status', 'Waiting for TALON-SR approval'], ['Approver', transfer.approver], ['Lot 1', 'Back on track'],
+          ['Status', `Waiting for ${v(f?.donor_program)} approval`], ['Approver', transfer.approver], ['Lot 1', `Back on track · ${v(f?.transfer_margin)} days margin`],
         ]} />
       ) : (
         <>
-          <Summary rows={[['Part', `${qty} × NU-30B`], ['From → to', `TALON-SR → ${PERSONA.program}`], ['Approver', `${approver} (TALON-SR PM)`]]} />
+          <Summary rows={[['Part', `${v(f?.donor_qty)} × ${v(f?.donor_spn)}`], ['From → to', `${v(f?.donor_program)} → ${PERSONA.program}`], ['Approver', `${approver} (${v(f?.donor_program)} PM)`]]} />
           {err && <div style={{ color: 'var(--bad)' }}>{err}</div>}
         </>
       )}
@@ -78,7 +82,11 @@ export function TransferAction({ onWritten }: { onWritten: (row: TransferRecord)
 
 export function SourcingAction({ onWritten }: { onWritten: (row: SourcingRecord) => void }) {
   const { setDrawer, sourcing, setSourcing } = useDemo();
-  const [rationale] = useState('Corvane OTD fell from 88% to 53% over the last 12 months, with 7 quality escapes and Meridian financial stress class 4 (deteriorating). Brightwater: 98% OTD, 1 escape, class 1, supports 4 HDS programs, and NU-30B is already approved on SCD 7731-IMU-04.');
+  const { f } = useFacts();
+  const rationale = f
+    ? `Corvane OTD fell from ${f.corvane_otd_prior_12m}% to ${f.corvane_otd_12m}% over the last 12 months, with ${f.corvane_escapes_24m} quality escapes and Meridian financial stress class ${f.corvane_stress}. Brightwater: ${f.brightwater_otd_24m}% OTD, ${f.brightwater_escapes_24m} escape${f.brightwater_escapes_24m === 1 ? '' : 's'}, class ${f.brightwater_stress}, supports ${f.brightwater_programs} HDS programs, and ${f.donor_spn} is already approved on SCD ${f.scd_number}.`
+    : '';
+  const reviewDue = f ? new Date(day(f.demo_today)!.getTime() + 3 * 86400000).toISOString().slice(0, 10) : undefined;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const submit = async () => {
@@ -86,7 +94,7 @@ export function SourcingAction({ onWritten }: { onWritten: (row: SourcingRecord)
     try {
       const r = await fetch('/api/actions/sourcing', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ programId: PERSONA.program, partNumber: 'VGP-IMU-T7', fromSupplier: 'Corvane Navigation (SUP-0117)', toSupplier: 'Brightwater Inertial (SUP-0042)', rationale, evidence: { otd_24m: { corvane: 69.7, brightwater: 97.8 }, escapes_24m: { corvane: 7, brightwater: 1 }, stress_class: { corvane: 4, brightwater: 1 } }, reviewer: 'Priya Natarajan', reviewBoard: 'Sourcing Review Board', reviewDue: '2026-12-10', requestedBy: PERSONA.email }),
+        body: JSON.stringify({ programId: PERSONA.program, partNumber: 'VGP-IMU-T7', fromSupplier: 'Corvane Navigation (SUP-0117)', toSupplier: 'Brightwater Inertial (SUP-0042)', rationale, evidence: { otd_24m: { corvane: f?.corvane_otd_24m, brightwater: f?.brightwater_otd_24m }, escapes_24m: { corvane: f?.corvane_escapes_24m, brightwater: f?.brightwater_escapes_24m }, stress_class: { corvane: f?.corvane_stress, brightwater: f?.brightwater_stress } }, reviewer: 'Priya Natarajan', reviewBoard: 'Sourcing Review Board', reviewDue, requestedBy: PERSONA.email }),
       });
       const j = (await r.json()) as SourcingRecord & { error?: string };
       if (!r.ok) throw new Error(j.error ?? 'Write failed');
@@ -99,7 +107,7 @@ export function SourcingAction({ onWritten }: { onWritten: (row: SourcingRecord)
     <ActionCard eyebrow="Proposed by Genie · requires human review" title="Switch IMU supplier"
       footer={sourcing
         ? <button className="btn" onClick={() => setDrawer(null)}>Close</button>
-        : <><button className="btn primary" onClick={() => void submit()} disabled={busy}>{busy ? 'Writing…' : 'Send to reviewer'}</button><button className="btn" onClick={() => setDrawer(null)}>Dismiss</button></>}>
+        : <><button className="btn primary" onClick={() => void submit()} disabled={busy || !f}>{busy ? 'Writing…' : 'Send to reviewer'}</button><button className="btn" onClick={() => setDrawer(null)}>Dismiss</button></>}>
       {sourcing ? (
         <LakebaseReceipt id={sourcing.request_id} table="app.sourcing_change_requests" lines={[
           ['Status', 'Waiting for human review'], ['Reviewer', sourcing.reviewer], ['Due', String(sourcing.review_due).slice(0, 10)],
@@ -120,6 +128,7 @@ const KEY_SPECS = ['Gyro bias stability', 'Sensing axes', 'Mass', 'Power', 'Conn
 export function DocViewer() {
   const { docOpen, setDocOpen } = useDemo();
   const spec = useAnalyticsQuery('spec_compare', {});
+  const { f } = useFacts();
   if (!docOpen) return null;
   const src = '/api/files/files/raw?path=' + encodeURIComponent('docs/Brightwater_NU-30B_Datasheet.pdf');
   return (
@@ -148,7 +157,7 @@ export function DocViewer() {
                 ))}
               </tbody>
             </table>
-            <div className="dim" style={{ fontSize: 12, padding: 8 }}>11 of 12 specs match exactly</div>
+            <div className="dim" style={{ fontSize: 12, padding: 8 }}>{v(f?.specs_exact)} of {v(f?.specs_compared)} specs match exactly</div>
           </div>
         </div>
       </div>
@@ -161,6 +170,7 @@ const NOTICE_PDF = 'docs/Corvane_Delay_Notice_4501-22817.pdf';
 /** The supplier's 1-page delay notice (PDF in the UC volume) beside the fields AI extracted from it. */
 export function NoticeViewer({ onClose }: { onClose: () => void }) {
   const { data } = useAnalyticsQuery('inbox', {});
+  const { f } = useFacts();
   const e = data?.find((r) => r.priority === 'Critical');
   const src = '/api/files/files/raw?path=' + encodeURIComponent(NOTICE_PDF);
   const rows: [string, string][] = e ? [
@@ -179,7 +189,7 @@ export function NoticeViewer({ onClose }: { onClose: () => void }) {
         <div className="docv-side">
           <div className="dr-hd row" style={{ justifyContent: 'space-between' }}>
             <div>
-              <div className="eyebrow accent">Read by AI · ai_extract</div>
+              <div className="eyebrow accent">Read by AI · ai_query</div>
               <div style={{ fontSize: 15, fontWeight: 650, marginTop: 4 }}>Corvane delay notice</div>
             </div>
             <div className="row" style={{ gap: 6 }}>
@@ -191,7 +201,7 @@ export function NoticeViewer({ onClose }: { onClose: () => void }) {
             <table className="table">
               <tbody>{rows.map(([k, v]) => <tr key={k}><td className="muted" style={{ width: 110 }}>{k}</td><td className={k === 'Ship date' || k === 'PO' ? 'mono' : ''}>{v}</td></tr>)}</tbody>
             </table>
-            {e && <div className="dim" style={{ fontSize: 12, padding: 8 }}>Confidence {Math.round(Number(e.x_confidence) * 100)}% · source /Volumes/rahul_rokkam/halcyon_scm/raw/{NOTICE_PDF}</div>}
+            {e && <div className="dim" style={{ fontSize: 12, padding: 8 }}>Confidence {Math.round(Number(e.x_confidence) * 100)}% · source {v(f?.notice_path)}</div>}
           </div>
         </div>
       </div>

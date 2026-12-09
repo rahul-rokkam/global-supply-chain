@@ -162,7 +162,12 @@ function stamp(prefix: string) {
 
 export async function setupActionRoutes(appkit: AppKitWithLakebase) {
   try {
-    for (const stmt of DDL) await appkit.lakebase.query(stmt);
+    // Each statement on its own: a local run as a non-owner may not replace the app SP's view, which must not
+    // stop the remaining (idempotent) statements.
+    for (const stmt of DDL) {
+      try { await appkit.lakebase.query(stmt); }
+      catch (err) { console.warn('[lakebase] skipped:', (err as Error).message, '·', stmt.trim().split('\n')[0].slice(0, 60)); }
+    }
     console.log('[lakebase] app schema ready');
   } catch (err) {
     console.warn('[lakebase] setup failed:', (err as Error).message);

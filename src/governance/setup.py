@@ -31,7 +31,7 @@ me = spark.sql("SELECT current_user()").collect()[0][0]
 spark.sql(f"""CREATE TABLE IF NOT EXISTS {FQ}.entitlements (
   principal STRING NOT NULL, persona STRING, program STRING, can_see_cross_program_commercials BOOLEAN,
   itar_us_person BOOLEAN, note STRING, CONSTRAINT pk_entitlements PRIMARY KEY (principal))
-  COMMENT 'B08 entitlements: who (the identity running the query) sees which program, cross-program commercials and ITAR data. Drives the UC row filter and column masks.'""")
+  COMMENT 'Entitlements: who (the identity running the query) sees which program, cross-program commercials and ITAR data. Drives the UC row filter and column masks.'""")
 seed = [
     (args.app_sp, "Alex Morgan (Program Manager) via the app", "VANGUARD-GPI", False, True,
      "App service principal: runs the app's SQL queries"),

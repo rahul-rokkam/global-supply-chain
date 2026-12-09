@@ -8,7 +8,20 @@ declare module "@databricks/appkit-ui/react" {
     ai_usage: {
         name: "ai_usage";
         parameters: Record<string, never>;
-        result: unknown;
+        result: Array<{
+          /** The name of the serving endpoint. */
+          endpoint_name: string;
+          /** @sqlType BIGINT */
+          requests: number;
+          /** @sqlType BIGINT */
+          input_tokens: number;
+          /** @sqlType BIGINT */
+          output_tokens: number;
+          /** @sqlType STRING */
+          last_request: string;
+          /** @sqlType INT */
+          window_days: number;
+        }>;
       };
     corvane_open_orders: {
         name: "corvane_open_orders";
@@ -104,6 +117,10 @@ declare module "@databricks/appkit-ui/react" {
           specs_exact: number;
           /** @sqlType BIGINT */
           programs_searched: number;
+          /** @sqlType STRING */
+          notice_path: string;
+          /** @sqlType STRING */
+          ecn_ref: string;
           /** @sqlType INT */
           corvane_otd_prior_12m: number;
           /** @sqlType INT */
@@ -189,7 +206,18 @@ declare module "@databricks/appkit-ui/react" {
     governance_policies: {
         name: "governance_policies";
         parameters: Record<string, never>;
-        result: unknown;
+        result: Array<{
+          /** @sqlType STRING */
+          kind: string;
+          /** @sqlType STRING */
+          table_name: string;
+          /** @sqlType STRING */
+          target: string;
+          /** @sqlType STRING */
+          policy: string;
+          /** An optional comment describing the routine. */
+          rule: string;
+        }>;
       };
     inbox: {
         name: "inbox";
@@ -267,17 +295,52 @@ declare module "@databricks/appkit-ui/react" {
     knowledge_glossary: {
         name: "knowledge_glossary";
         parameters: Record<string, never>;
-        result: unknown;
+        result: Array<{
+          /** @sqlType STRING */
+          term: string;
+          /** @sqlType STRING */
+          definition: string;
+          /** @sqlType STRING */
+          maps_to: string;
+          /** @sqlType STRING */
+          owner: string;
+        }>;
       };
     knowledge_metric_views: {
         name: "knowledge_metric_views";
         parameters: Record<string, never>;
-        result: unknown;
+        result: Array<{
+          /** @sqlType STRING */
+          name: string;
+          /** @sqlType STRING */
+          fqn: string;
+          /** @sqlType STRING */
+          owner: string;
+          /** @sqlType STRING */
+          view_comment: string;
+          /** @sqlType STRING */
+          kind: string;
+          /** @sqlType STRING */
+          field: string;
+          /** @sqlType STRING */
+          expr: string;
+          /** @sqlType STRING */
+          comment: string;
+        }>;
       };
     knowledge_tables: {
         name: "knowledge_tables";
         parameters: Record<string, never>;
-        result: unknown;
+        result: Array<{
+          /** Name of the relation. */
+          table_name: string;
+          /** An optional comment that describes the relation. */
+          comment: string;
+          /** @sqlType STRING */
+          owner: string;
+          /** @sqlType STRING */
+          tags: string;
+        }>;
       };
     kpis: {
         name: "kpis";
@@ -346,7 +409,20 @@ declare module "@databricks/appkit-ui/react" {
     ontology: {
         name: "ontology";
         parameters: Record<string, never>;
-        result: unknown;
+        result: Array<{
+          /** @sqlType STRING */
+          kind: string;
+          /** @sqlType STRING */
+          from_entity: string;
+          /** @sqlType STRING */
+          to_entity: string;
+          /** @sqlType STRING */
+          table_name: string;
+          /** @sqlType STRING */
+          join_key: string;
+          /** @sqlType STRING */
+          table_type: string;
+        }>;
       };
     source_systems: {
         name: "source_systems";

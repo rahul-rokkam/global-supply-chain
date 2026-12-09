@@ -79,7 +79,7 @@ lot1 = rows(f"SELECT CAST(due_date AS STRING) AS d, milestone_name FROM {S}.mile
 MV = {
     "mv_milestone_readiness": ("Program Controls", f"""
 version: 1.1
-comment: "Projected milestone completion and schedule margin per supply scenario (B04 schedule engine output)."
+comment: "Projected milestone completion and schedule margin per supply scenario, from the schedule engine."
 source: {CAT}.{SCH}.milestone_impact
 joins:
   - name: ms
@@ -251,7 +251,7 @@ GLOSSARY = [  # term, definition, maps_to, owner, column to carry the definition
      "part_equivalence.match_score", "Engineering", "part_equivalence.match_score"),
 ]
 spark.sql(f"""CREATE TABLE IF NOT EXISTS {S}.glossary (term STRING NOT NULL, definition STRING, maps_to STRING, owner STRING,
-  CONSTRAINT pk_glossary PRIMARY KEY (term)) COMMENT 'Business glossary for the VANGUARD-GPI demo (B07). Definitions are also column comments.'""")
+  CONSTRAINT pk_glossary PRIMARY KEY (term)) COMMENT 'Business glossary for the VANGUARD-GPI program. Definitions are also column comments.'""")
 spark.createDataFrame([g[:4] for g in GLOSSARY], "term STRING, definition STRING, maps_to STRING, owner STRING") \
     .createOrReplaceTempView("g")
 spark.sql(f"INSERT OVERWRITE {S}.glossary SELECT * FROM g")
@@ -332,10 +332,10 @@ WHERE t.table_schema = '{SCH}' AND (t.table_name IN (SELECT from_table FROM rel)
 for name, cols, comment, select in (
     ("ontology_entities", "entity STRING, table_name STRING NOT NULL, description STRING, business_owner STRING, tags STRING, table_type STRING, "
      "CONSTRAINT pk_ontology_entities PRIMARY KEY (table_name)",
-     "B07 ontology entities, generated from information_schema after every run: one per table with keys, plus metric views.",
+     "Ontology entities, generated from Unity Catalog keys after every run: one per table with keys, plus metric views.",
      "SELECT * FROM ent"),
     ("ontology_relationships", "from_entity STRING, to_entity STRING, join_key STRING, from_table STRING, to_table STRING, constraint_name STRING",
-     "B07 ontology relationships, generated from the foreign keys in information_schema after every run.",
+     "Ontology relationships, generated from the foreign keys in Unity Catalog after every run.",
      "SELECT f.entity, t.entity, r.join_key, r.from_table, r.to_table, r.constraint_name FROM rel r "
      "JOIN ent f ON f.table_name = r.from_table JOIN ent t ON t.table_name = r.to_table")):
     if name in TYPES and [f.name for f in spark.table(f"{S}.{name}").schema.fields] != [c.strip().split()[0] for c in cols.split(", ") if not c.startswith("CONSTRAINT")]:
