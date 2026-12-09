@@ -1,4 +1,7 @@
-"""B11: land held-back data as if it just arrived (the file-arrival trigger then runs the rebuild job).
+"""B11: land held-back data as if it just arrived, then start the rebuild job (DECISIONS.md #44).
+
+The file-arrival trigger stays configured, but it does not fire on this workspace's managed volume, so the lander
+starts the run itself. About 9 minutes later the new notice is in the app inbox.
 
 Usage:  .venv/bin/python tools/land_holdback.py [email|receipts]      (default: email)
   email     the non-hero delay notice EM-3001, dated demo_today, into landing/portal/inbox/<date>/
@@ -19,3 +22,7 @@ for f in HOLD.glob(pattern):
     target = f"{LAND}/{f.relative_to(HOLD).as_posix()}"
     w.files.upload(target, f.open("rb"), overwrite=True)
     print("landed", target)
+
+job = next(j for j in w.jobs.list(name="[dev rahul_rokkam] halcyon-backend-job"))
+run = w.jobs.run_now(job_id=job.job_id)
+print(f"started rebuild run {run.run_id}: {w.config.host}/jobs/{job.job_id}/runs/{run.run_id}")
