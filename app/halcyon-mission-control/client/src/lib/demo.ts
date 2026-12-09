@@ -27,20 +27,45 @@ export const NODES = [
 ] as const;
 export type NodeId = (typeof NODES)[number]['id'];
 
-export const EDGES: { a: NodeId; b: NodeId; key: string }[] = [
-  { a: 'program', b: 'milestone', key: 'program_id' },
-  { a: 'milestone', b: 'assembly', key: 'milestone_id' },
-  { a: 'assembly', b: 'wo', key: 'assembly_id' },
-  { a: 'wo', b: 'part', key: 'part_id' },
-  { a: 'part', b: 'inventory', key: 'part_id' },
-  { a: 'inventory', b: 'program', key: 'program_id' },
-  { a: 'part', b: 'document', key: 'part_id' },
-  { a: 'part', b: 'po', key: 'part_id' },
-  { a: 'po', b: 'supplier', key: 'supplier_id' },
-  { a: 'part', b: 'supplier', key: 'primary_supplier_id' },
-  { a: 'supplier', b: 'meridian', key: 'duns' },
-  { a: 'po', b: 'program', key: 'program_id' },
-];
+/** The Unity Catalog table behind each node (layout and labels are presentation; edges come from UC keys). */
+export const NODE_TABLE: Record<NodeId, string> = {
+  program: 'programs', milestone: 'milestones', assembly: 'assemblies', wo: 'work_orders', inventory: 'inventory_index',
+  part: 'parts_master', document: 'documents', po: 'po_lines', supplier: 'suppliers', meridian: 'meridian_supplier_financial_risk',
+};
+
+export interface Edge { a: NodeId; b: NodeId; key: string }
+interface Rel { kind: string; table_name: string; join_key: string | null; table_type: string | null }
+
+/**
+ * Edges between nodes from ontology_relationships (foreign keys in Unity Catalog). A key between two node tables is a
+ * direct edge; a bridge table with keys to two node tables (for example part_spec_extract) joins those two nodes.
+ */
+export function edgesFrom(rows: Rel[] | null): Edge[] {
+  if (!rows) return [];
+  const nodeOf = new Map(Object.entries(NODE_TABLE).map(([n, t]) => [t, n as NodeId]));
+  const rels = rows.filter((r) => r.kind === 'relationship').map((r) => ({ from: r.table_name, to: r.table_type ?? '', key: r.join_key ?? '' }));
+  const out = new Map<string, Edge>();
+  const add = (a: NodeId, b: NodeId, key: string) => {
+    if (a === b) return;
+    const id = [a, b].sort().join('|');
+    if (!out.has(id)) out.set(id, { a, b, key });
+  };
+  for (const r of rels) {
+    const a = nodeOf.get(r.from);
+    const b = nodeOf.get(r.to);
+    if (a && b) add(a, b, r.key);
+  }
+  const bridges = new Map<string, { node: NodeId; key: string }[]>();
+  for (const r of rels) {
+    const b = nodeOf.get(r.to);
+    if (nodeOf.get(r.from) || !b) continue;
+    bridges.set(r.from, [...(bridges.get(r.from) ?? []), { node: b, key: r.key }]);
+  }
+  for (const ends of bridges.values()) {
+    for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) add(ends[i].node, ends[j].node, ends[j].key);
+  }
+  return [...out.values()];
+}
 
 export interface SubQuery {
   title: string;

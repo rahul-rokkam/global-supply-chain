@@ -39,6 +39,28 @@ def kind(t):
             "METRIC_VIEW": "VIEW"}.get(TYPES.get(t, "MANAGED"), "TABLE")
 
 
+# ---------------------------------------------------------------- 0. ontology bridges (B10, DECISIONS.md #39)
+# Two business links that had no declared key: which assemblies a milestone delivers (the assemblies of the work
+# orders that directly precede it in the P6 network) and which parts a work order consumes (wo_materials).
+for name, cols, comment, select in (
+    ("milestone_deliverables",
+     f"milestone_id STRING NOT NULL, assembly_id STRING NOT NULL, via_wo_id STRING, "
+     f"CONSTRAINT pk_milestone_deliverables PRIMARY KEY (milestone_id, assembly_id)",
+     "Assemblies each milestone delivers: the assemblies of the work orders that directly precede it in the P6 network.",
+     f"""SELECT d.successor, w.assembly_id, min(w.wo_id) FROM {S}.schedule_dependencies d
+         JOIN {S}.work_orders w ON w.wo_id = d.predecessor JOIN {S}.milestones m ON m.milestone_id = d.successor
+         WHERE w.assembly_id IS NOT NULL GROUP BY d.successor, w.assembly_id"""),
+    ("work_order_parts",
+     "wo_id STRING NOT NULL, part_id STRING NOT NULL, qty_required BIGINT, "
+     "CONSTRAINT pk_work_order_parts PRIMARY KEY (wo_id, part_id)",
+     "Parts each work order consumes (from MES material requirements).",
+     f"""SELECT wo_id, part_id, sum(qty_required) FROM {S}.wo_materials
+         WHERE part_id IS NOT NULL AND wo_id IN (SELECT wo_id FROM {S}.work_orders) GROUP BY wo_id, part_id"""),
+):
+    spark.sql(f"CREATE TABLE IF NOT EXISTS {S}.{name} ({cols}) COMMENT {q(comment)}")
+    spark.sql(f"INSERT OVERWRITE {S}.{name} {select}")
+    TYPES[name] = "MANAGED"
+
 # ---------------------------------------------------------------- 1. keys
 def constraints():
     return {(r["table_name"], r["constraint_name"]) for r in rows(
@@ -59,6 +81,10 @@ KEYS = [  # (table, name, NOT NULL columns, constraint clause)
     ("part_equivalence", "fk_pe_target", [], f"FOREIGN KEY (target_part_id) REFERENCES {S}.parts_master"),
     ("part_equivalence", "fk_pe_candidate", [], f"FOREIGN KEY (candidate_part_id) REFERENCES {S}.parts_master"),
     ("supplier_emails", "fk_em_supplier", [], f"FOREIGN KEY (supplier_id) REFERENCES {S}.suppliers"),
+    ("milestone_deliverables", "fk_md_milestone", [], f"FOREIGN KEY (milestone_id) REFERENCES {S}.milestones"),
+    ("milestone_deliverables", "fk_md_assembly", [], f"FOREIGN KEY (assembly_id) REFERENCES {S}.assemblies"),
+    ("work_order_parts", "fk_wop_wo", [], f"FOREIGN KEY (wo_id) REFERENCES {S}.work_orders"),
+    ("work_order_parts", "fk_wop_part", [], f"FOREIGN KEY (part_id) REFERENCES {S}.parts_master"),
     ("glossary", "pk_glossary", ["term"], "PRIMARY KEY (term)"),
 ]
 added = []

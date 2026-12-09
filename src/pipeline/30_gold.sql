@@ -20,7 +20,8 @@ CREATE OR REFRESH MATERIALIZED VIEW suppliers (
   supplier_id STRING NOT NULL, supplier_name STRING, commodity_focus STRING, cage_code STRING, duns STRING,
   hq_city STRING, hq_state STRING, country STRING, small_business BOOLEAN, as9100_certified BOOLEAN,
   itar_registered BOOLEAN, status STRING,
-  CONSTRAINT pk_suppliers PRIMARY KEY (supplier_id)
+  CONSTRAINT pk_suppliers PRIMARY KEY (supplier_id),
+  CONSTRAINT fk_sup_meridian FOREIGN KEY (duns) REFERENCES ${catalog}.${schema}.meridian_supplier_financial_risk
 )
 COMMENT 'Approved suppliers with CAGE and DUNS identifiers. Source: SAP vendor master, plus PLM-only suppliers (EXT-).'
 AS SELECT supplier_id, supplier_name, commodity_focus, cage_code, duns, hq_city, hq_state, country, small_business,
