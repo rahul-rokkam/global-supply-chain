@@ -1,5 +1,5 @@
 {
-  "schema": "rahul_rokkam.halcyon_scm",
+  "schema": "rahul_rokkam.halcyon_scm_v2",
   "fixed": [
     "margin_baseline",
     "delay_days",
@@ -23,13 +23,13 @@
     "donor_need_offset"
   ],
   "values": {
-    "lot1_due": "2027-01-29",
+    "lot1_due": "2027-02-02",
     "lot1_due_offset": "57",
     "revised_ship_offset": "53",
     "donor_need_offset": "256",
     "margin_baseline": "23",
     "delay_days": "42",
-    "revised_ship_date": "2027-01-25",
+    "revised_ship_date": "2027-01-29",
     "days_late_revised": "19",
     "days_late_expedite": "15",
     "days_late_new_order": "218",
@@ -39,10 +39,10 @@
     "programs": "6",
     "top_equivalent": "NU-30B / TALON-SR",
     "spec_similarity_pct": "97",
-    "match_score": "0.979",
+    "match_score": "0.97",
     "specs_compared": "12",
     "donor_qty": "8",
-    "donor_need_date": "2027-08-16",
+    "donor_need_date": "2027-08-20",
     "corvane_otd_prior_12m": "88",
     "corvane_otd_12m": "53",
     "brightwater_otd_12m": "100",
@@ -53,10 +53,10 @@
     "corvane_open_orders": "2",
     "kpi_active_suppliers": "412",
     "kpi_single_source_long_lead_pct": "62",
-    "kpi_open_po_lines": "3156",
-    "kpi_parts": "2416",
+    "kpi_open_po_lines": "3446",
+    "kpi_parts": "2418",
     "kpi_po_lines": "16547"
   },
   "note": "spec_similarity_pct is the 97% until B06; after B06 the card shows match_score, tuned to 0.97.",
-  "demo_today": "2026-12-03"
+  "demo_today": "2026-12-07"
 }

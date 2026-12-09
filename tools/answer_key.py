@@ -71,7 +71,7 @@ CLAIMS = [
     ("top_equivalent", "Top equivalent is NU-30B at TALON-SR", "DEMO_SCRIPT.md, Genie answer",
      "SELECT concat(candidate_supplier_part_number, ' / ', candidate_program_id) FROM {S}.part_equivalence "
      "WHERE target_part_id = 'PRT-VGP-0007' AND match_rank = 1"),
-    ("spec_similarity_pct", "97% match (the overall B06 match score, DECISIONS.md #4 and #22)", "ActionCards.tsx (hard-coded), DEMO_SCRIPT.md",
+    ("spec_similarity_pct", "97% match (the overall B06 match score, DECISIONS.md #4 and #22)", "match card (demo_facts), DEMO_SCRIPT.md",
      "SELECT CAST(ROUND(100 * match_score) AS INT) FROM {S}.part_equivalence WHERE target_part_id = 'PRT-VGP-0007' AND match_rank = 1"),
     ("match_score", "Overall match score (not shown; 97% comes from spec similarity)", "part_equivalence",
      "SELECT match_score FROM {S}.part_equivalence WHERE target_part_id = 'PRT-VGP-0007' AND match_rank = 1"),
