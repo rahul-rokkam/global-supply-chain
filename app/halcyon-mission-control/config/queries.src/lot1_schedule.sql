@@ -1,0 +1,3 @@
+-- Lot 1 work orders (baseline plan)
+SELECT wo_id, wo_type, description, duration_days, CAST(planned_start AS STRING) AS planned_start, CAST(planned_finish AS STRING) AS planned_finish, status
+FROM {{catalog}}.{{schema}}.work_orders WHERE program_id = 'VANGUARD-GPI' ORDER BY planned_start

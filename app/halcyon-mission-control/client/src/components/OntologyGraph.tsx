@@ -1,15 +1,18 @@
-import { EDGES, NODES, type NodeId } from '../lib/demo';
+import { edgesFrom, NODES, type NodeId } from '../lib/demo';
+import { useFacts } from '../lib/facts';
 
 const W = 124;
 const H = 26;
 
-/** Pill-node ontology graph. `lit` = how many nodes of `path` are lit so far (animated by parent). */
+/** Pill-node ontology graph; edges and key labels come from Unity Catalog. `lit` = how many nodes of `path` are lit so far. */
 export function OntologyGraph({ path, lit }: { path: NodeId[]; lit: number }) {
   const on = new Set(path.slice(0, lit));
   const pos = Object.fromEntries(NODES.map((n) => [n.id, n]));
+  const { ontology } = useFacts();
+  const edges = edgesFrom(ontology); // from Unity Catalog keys (ontology_relationships)
   return (
     <svg viewBox="0 15 830 270" role="img" aria-label="Ontology graph of program entities and relationships">
-      {EDGES.map((e) => {
+      {edges.map((e) => {
         const a = pos[e.a];
         const b = pos[e.b];
         const active = on.has(e.a) && on.has(e.b);

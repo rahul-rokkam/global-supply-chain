@@ -1,54 +1,48 @@
-// MOCK governance layer. In production these are Unity Catalog ABAC policies (governed tags +
-// row filters + column masks) enforced for the signed-in user; Genie runs on-behalf-of the user.
-// For the demo, the app applies the same rules client-side so the story is deterministic.
+// Governance as enforced by Unity Catalog (B08 option (b), wired in B10). Row filters and column masks run in the
+// platform: app SQL runs as the app service principal with the persona's entitlements, and Genie runs on behalf of
+// the signed-in user. The app no longer masks anything itself. It shows "masked" where UC returned NULL for a column
+// that carries a UC column mask, and it reads the policy list from Unity Catalog (config/queries.src/governance_policies.sql).
+import { useAnalyticsQuery } from '@databricks/appkit-ui/react';
+import { useMemo } from 'react';
 
+/** The demo persona: a row in the entitlements table (presentation label for the signed-in presenter). */
 export const PERSONA = {
   name: 'Alex Morgan',
   initials: 'AM',
   role: 'Program Manager',
   program: 'VANGUARD-GPI',
   email: 'alex.morgan@halcyon-defense.example',
-  groups: ['pm_vanguard_gpi', 'hds_supply_chain_readers', 'itar_us_persons'],
 };
 
 export interface Policy {
   id: string;
-  kind: 'Row filter' | 'Column mask' | 'ABAC tag';
+  kind: 'Row filter' | 'Column mask' | 'Tag';
   name: string;
   appliesTo: string;
   rule: string;
 }
 
-export const POLICIES: Policy[] = [
-  {
-    id: 'rf_program_boundary',
-    kind: 'Row filter',
-    name: 'program_boundary',
-    appliesTo: 'inventory_index, po_lines',
-    rule: "Rows owned by other programs are visible only when transferable = TRUE (stock not needed within 120 days).",
-  },
-  {
-    id: 'cm_cross_program_cost',
-    kind: 'Column mask',
-    name: 'mask_cross_program_commercials',
-    appliesTo: 'unit_cost_usd, allocated_wo, need_date',
-    rule: "Masked unless current user is in the owning program's group (pm_<program>).",
-  },
-  {
-    id: 'tag_itar',
-    kind: 'ABAC tag',
-    name: 'export_control = ITAR',
-    appliesTo: 'parts_master, documents',
-    rule: 'Visible only to members of itar_us_persons. Datasheets carry the tag.',
-  },
-];
+/** Policies in effect, grouped by policy function, as read from Unity Catalog. */
+export function usePolicies(): { policies: Policy[]; maskedColumns: Set<string> } {
+  const q = useAnalyticsQuery('governance_policies', {});
+  return useMemo(() => {
+    const rows = q.data ?? [];
+    const byPolicy = new Map<string, Policy>();
+    for (const r of rows) {
+      const name = r.policy.split('.').pop() ?? r.policy;
+      const p = byPolicy.get(name) ?? { id: name, kind: r.kind as Policy['kind'], name, appliesTo: '', rule: r.rule ?? '' };
+      const target = r.kind === 'Row filter' ? r.table_name : `${r.table_name}.${r.target}`;
+      p.appliesTo = p.appliesTo ? `${p.appliesTo}, ${target}` : target;
+      byPolicy.set(name, p);
+    }
+    const maskedColumns = new Set(rows.filter((r) => r.kind === 'Column mask').map((r) => r.target));
+    return { policies: [...byPolicy.values()], maskedColumns };
+  }, [q.data]);
+}
 
-export const MASKED_COLUMNS = new Set(['unit_cost_usd', 'allocated_wo', 'need_date', 'unit_cost', 'unit_price_usd']);
-
-/** True if a value in this row should be masked for the current persona. */
-export function isMasked(column: string, owningProgram: string | null | undefined): boolean {
-  if (!MASKED_COLUMNS.has(column)) return false;
-  return !!owningProgram && owningProgram !== PERSONA.program;
+/** True when Unity Catalog masked this value: the column carries a UC mask and the platform returned NULL. */
+export function isMasked(column: string, value: unknown, maskedColumns: Set<string>): boolean {
+  return maskedColumns.has(column) && (value === null || value === undefined || value === '');
 }
 
 export const MASK_TEXT = 'masked';

@@ -23,7 +23,16 @@ D = timedelta
 
 
 def d(s: str) -> date:
-    return date.fromisoformat(s)
+    """A story date authored against BASE_TODAY, shifted to the demo's today."""
+    return date.fromisoformat(s) + C.SHIFT
+
+
+def ts(s: str) -> pd.Timestamp:
+    return pd.Timestamp(s) + C.SHIFT
+
+
+def fd(x: date) -> str:  # "14 December" style, for prose
+    return f"{x.day} {x:%B}"
 
 
 # --------------------------------------------------------------------------
@@ -349,7 +358,9 @@ work_orders = pd.DataFrame([
          planned_start=d("2026-12-01"), planned_finish=d("2026-12-13"), status="In work"),
     dict(wo_id="WO-VGP-MS-0391", program_id=C.HERO_PROGRAM, assembly_id="ASM-VGP-MS", wo_type="Assembly",
          description="Stage 2 motor section build (6 sets)", duration_days=14,
-         planned_start=d("2026-12-07"), planned_finish=d("2026-12-21"), status="Planned"),
+         # Planned to finish before the guidance section even in the transfer scenario, so the IMU stays the
+         # driving path and the critical-path engine (B04) reproduces the 32-day margin (was 7-21 Dec: 28 days).
+         planned_start=d("2026-12-02"), planned_finish=d("2026-12-16"), status="In work"),
     dict(wo_id="WO-VGP-AUR-0107", program_id=C.HERO_PROGRAM, assembly_id="ASM-VGP-AUR", wo_type="Integration & test",
          description="AUR integration, functional test and environmental screening (6 rounds)", duration_days=9,
          planned_start=IMU_PROMISE + D(days=12), planned_finish=IMU_PROMISE + D(days=21), status="Planned"),
@@ -405,14 +416,14 @@ milestone_impact = pd.DataFrame(scen)
 # --------------------------------------------------------------------------
 new_date = (IMU_PROMISE + D(days=C.DELAY_DAYS))
 emails = pd.DataFrame([
-    dict(email_id="EM-1001", received_at=pd.Timestamp("2026-12-03 07:42"), from_name="Mark Hollis",
+    dict(email_id="EM-1001", received_at=ts("2026-12-03 07:42"), from_name="Mark Hollis",
          from_address="m.hollis@corvane-nav.example", supplier_id=C.LATE_SUPPLIER_ID,
          subject=f"URGENT: IMU-T7 revised ship date - HDS PO {C.HERO_PO}",
          body=(f"Alex,\n\nI'm writing to let you know about a production issue affecting your order. "
                f"On Monday our fiber-optic gyro coil winding line in Nashua went down after a failure in the "
                f"precision winding spindle. The replacement spindle comes from a single overseas source, and we "
                f"don't expect the line to be requalified for about five weeks.\n\n"
-               f"As a result, the 8 IMU-T7 units (CNV-T7-100) on PO {C.HERO_PO} will not ship on 14 December. "
+               f"As a result, the 8 IMU-T7 units (CNV-T7-100) on PO {C.HERO_PO} will not ship on {fd(IMU_PROMISE)}. "
                f"Our revised ship date is {new_date:%d %B %Y}. We looked at expediting, but with the line down "
                f"the most we can recover is about four days. We have no finished-goods inventory of this "
                f"configuration.\n\nI'm sorry for the impact this has on VANGUARD. I'll send weekly updates on "
@@ -423,21 +434,21 @@ emails = pd.DataFrame([
          x_revised_date=new_date, x_delay_days=C.DELAY_DAYS,
          x_root_cause="FOG coil winding line down (spindle failure); requalification ~5 weeks",
          x_expedite_possible="No - max 4 days recovery", x_confidence=0.97),
-    dict(email_id="EM-1002", received_at=pd.Timestamp("2026-12-02 16:10"), from_name="Ridgeline Composites ASN",
+    dict(email_id="EM-1002", received_at=ts("2026-12-02 16:10"), from_name="Ridgeline Composites ASN",
          from_address="asn@ridgeline-comp.example", supplier_id=None,
-         subject="ASN: Motor case stage 2 - 6 units shipped", body="Advance ship notice. 6 units shipped via FedEx Freight. ETA 12/05.",
+         subject="ASN: Motor case stage 2 - 6 units shipped", body=f"Advance ship notice. 6 units shipped via FedEx Freight. ETA {d('2026-12-05'):%m/%d}.",
          category="Advance ship notice", priority="Normal", x_part_number="VGP-SRM-0101", x_po_number="4501-23110",
          x_original_date=d("2026-12-05"), x_revised_date=d("2026-12-05"), x_delay_days=0, x_root_cause=None,
          x_expedite_possible=None, x_confidence=0.93),
-    dict(email_id="EM-1003", received_at=pd.Timestamp("2026-12-02 11:25"), from_name="Summit Optics Quality",
+    dict(email_id="EM-1003", received_at=ts("2026-12-02 11:25"), from_name="Summit Optics Quality",
          from_address="quality@summit-optics.example", supplier_id=None,
          subject="Seeker dome lot 24-118 CoC attached", body="Certificate of conformance attached for seeker dome lot 24-118.",
          category="Quality document", priority="Normal", x_part_number="VGP-SKR-0410", x_po_number="4501-22931",
          x_original_date=None, x_revised_date=None, x_delay_days=None, x_root_cause=None, x_expedite_possible=None,
          x_confidence=0.9),
-    dict(email_id="EM-1004", received_at=pd.Timestamp("2026-12-01 09:03"), from_name="Granite Microsystems",
+    dict(email_id="EM-1004", received_at=ts("2026-12-01 09:03"), from_name="Granite Microsystems",
          from_address="sales@granite-micro.example", supplier_id=None,
-         subject="2027 pricing update - rad-hard FPGA", body="Effective Feb 1, 2027, pricing on rad-hard FPGAs increases 4.5%.",
+         subject=f"{d('2027-02-01').year} pricing update - rad-hard FPGA", body=f"Effective {d('2027-02-01'):%b} 1, {d('2027-02-01').year}, pricing on rad-hard FPGAs increases 4.5%.",
          category="Commercial notice", priority="Low", x_part_number="VGP-FPG-0330", x_po_number=None,
          x_original_date=None, x_revised_date=None, x_delay_days=None, x_root_cause=None, x_expedite_possible=None,
          x_confidence=0.88),
@@ -454,7 +465,7 @@ docs = pd.DataFrame([
     dict(doc_id="DOC-ECN-0319", doc_type="Engineering change notice", program_id=None, part_id=None,
          source_system="PLM (Teamcenter)", title=f"ECN-24-0319: Add second approved source to SCD {C.SCD}",
          file_path=None,
-         text=(f"Engineering Change Notice ECN-24-0319 (approved 2024-09-12). Source control drawing {C.SCD} "
+         text=(f"Engineering Change Notice ECN-24-0319 (approved {d('2024-09-12')}). Source control drawing {C.SCD} "
                f"(IMU, tactical, fiber-optic gyro) is revised to Rev C to list two approved sources: "
                f"(1) Corvane Navigation, CAGE 3KV71, P/N CNV-T7-100; (2) Brightwater Inertial, CAGE 6BW42, "
                f"P/N NU-30B. Both sources are interchangeable for form, fit and function. Both qualified to {C.QTP}.")),
@@ -467,8 +478,8 @@ docs = pd.DataFrame([
     dict(doc_id="DOC-RCV-TSR-0724", doc_type="Receiving inspection record", program_id=C.DONOR_PROGRAM, part_id=C.DONOR_PART_ID,
          source_system="ERP (SAP S/4HANA QM)", title="Receiving inspection: PO 4501-19734, 8x NU-30B",
          file_path=None,
-         text=("Received 8 units NU-30B against PO 4501-19734 on 2026-07-24. CoC and ATP data packages complete. "
-               "Stored in bonded stores TSR-BONDED-STORES-2. Allocated to Lot 5 guidance build WO-TSR-2210 (need 2027-08-16).")),
+         text=(f"Received 8 units NU-30B against PO 4501-19734 on {d('2026-07-24')}. CoC and ATP data packages complete. "
+               f"Stored in bonded stores TSR-BONDED-STORES-2. Allocated to Lot 5 guidance build WO-TSR-2210 (need {d('2027-08-16')}).")),
     dict(doc_id="DOC-PO-22817", doc_type="Purchase order line text", program_id=C.HERO_PROGRAM, part_id=C.HERO_PART_ID,
          source_system="ERP (SAP S/4HANA MM)", title=f"PO {C.HERO_PO} line 10", file_path=None, text=hero_line["line_text"]),
     dict(doc_id="DOC-PO-19734", doc_type="Purchase order line text", program_id=C.DONOR_PROGRAM, part_id=C.DONOR_PART_ID,
@@ -615,6 +626,11 @@ TABLES = {
 }
 
 if __name__ == "__main__":
+    # Legacy path (parquet -> load.py -> halcyon_scm, the live demo). Dates now roll by default, so require an
+    # explicit pin to avoid silently shifting the live demo. The rebuilt backend uses export_raw.py instead.
+    import os, sys
+    if not os.environ.get("GSC_DEMO_TODAY"):
+        sys.exit("Legacy parquet build: set GSC_DEMO_TODAY=2026-12-03 to reproduce halcyon_scm (B02+ uses export_raw.py).")
     OUT.mkdir(exist_ok=True)
     meta = {}
     for name, (df, comment) in TABLES.items():

@@ -1,12 +1,13 @@
 import { useAnalyticsQuery } from '@databricks/appkit-ui/react';
 import { sql } from '@databricks/appkit-ui/js';
 import { useMemo, useState } from 'react';
-import { isMasked } from '../lib/governance';
+import { isMasked, usePolicies } from '../lib/governance';
 import { SAMPLE_QUESTIONS } from '../lib/demo';
 import { useDemo } from '../lib/store';
 import { GenieMark, Lock } from '../components/icons';
 
 export function InventoryPage() {
+  const { maskedColumns } = usePolicies();
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   const { openGenie } = useDemo();
@@ -48,7 +49,7 @@ export function InventoryPage() {
                     <td>{r.program_id}</td><td className="muted">{r.site}</td><td className="mono">{r.part_number}</td><td>{r.nomenclature}</td>
                     <td className="muted">{r.supplier_name} · {r.supplier_part_number}</td><td className="mono">{r.qty_on_hand}</td>
                     {(['unit_cost_usd', 'allocated_wo', 'need_date'] as const).map((c) => (
-                      <td key={c} className="mono">{isMasked(c, r.program_id) ? <span className="masked"><Lock /> masked</span> : (r[c] ?? '—')}</td>
+                      <td key={c} className="mono">{isMasked(c, r[c], maskedColumns) ? <span className="masked"><Lock /> masked</span> : (r[c] ?? '—')}</td>
                     ))}
                   </tr>
                 ))}

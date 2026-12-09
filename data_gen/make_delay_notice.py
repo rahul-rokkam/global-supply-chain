@@ -18,13 +18,22 @@ W, H = letter
 L = 0.7 * inch
 R = W - 0.7 * inch
 
-ORIGINAL = date(2026, 12, 14)  # matches IMU_PROMISE in generate.py
+def d(iso: str) -> date:  # story date shifted to demo_today (same rule as generate.py)
+    return date.fromisoformat(iso) + C.SHIFT
+
+
+def dm(iso: str) -> str:  # "1 December"
+    x = d(iso)
+    return f"{x.day} {x:%B}"
+
+
+ORIGINAL = d("2026-12-14")  # matches IMU_PROMISE in generate.py
 REVISED = ORIGINAL + timedelta(days=C.DELAY_DAYS)
 
 
-def main():
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    c = canvas.Canvas(str(OUT), pagesize=letter)
+def main(out: Path = OUT):
+    out.parent.mkdir(parents=True, exist_ok=True)
+    c = canvas.Canvas(str(out), pagesize=letter)
     c.setTitle(f"Corvane Navigation - Supplier Delay Notice - PO {C.HERO_PO}")
 
     # Letterhead
@@ -38,13 +47,13 @@ def main():
     c.setFont("Helvetica-Bold", 11)
     c.drawRightString(R, H - 0.52 * inch, "SUPPLIER DELAY NOTICE")
     c.setFont("Helvetica", 9)
-    c.drawRightString(R, H - 0.74 * inch, "Notice CNV-DN-2026-114  ·  Page 1 of 1")
+    c.drawRightString(R, H - 0.74 * inch, f"Notice CNV-DN-{C.TODAY.year}-114  ·  Page 1 of 1")
 
     # Addressing
     y = H - 1.45 * inch
     c.setFillColor(colors.black)
     c.setFont("Helvetica", 9.5)
-    for label, value in [("Date", "3 December 2026"), ("To", "Alex Morgan, Program Manager, Halcyon Defense Systems"),
+    for label, value in [("Date", f"{C.TODAY.day} {C.TODAY:%B %Y}"), ("To", "Alex Morgan, Program Manager, Halcyon Defense Systems"),
                          ("From", "Mark Hollis, Director, Customer Programs"), ("Re", f"Revised ship date, PO {C.HERO_PO}")]:
         c.setFont("Helvetica-Bold", 9.5)
         c.drawString(L, y, f"{label}:")
@@ -107,9 +116,9 @@ def main():
         "must be requalified before production restarts, which we expect to take about five weeks.",
     ])
     para("RECOVERY PLAN", [
-        "1.  Replacement spindle ordered 1 December; expected on site 21 December.",
-        "2.  Line requalification and first-article inspection: 4 to 15 January.",
-        "3.  Build and acceptance test of the 8 units; ship 25 January 2027.",
+        f"1.  Replacement spindle ordered {dm('2026-12-01')}; expected on site {dm('2026-12-21')}.",
+        f"2.  Line requalification and first-article inspection: {dm('2027-01-04')} to {dm('2027-01-15')}.",
+        f"3.  Build and acceptance test of the 8 units; ship {REVISED.day} {REVISED:%B %Y}.",
         "4.  Weekly status updates to Halcyon every Friday until shipment.",
     ])
     para("CUSTOMER ACTION REQUESTED", [
@@ -128,7 +137,7 @@ def main():
     c.drawString(L, 0.45 * inch, "Corvane Navigation proprietary. FICTIONAL DOCUMENT FOR DEMONSTRATION.")
     c.showPage()
     c.save()
-    print(OUT)
+    print(out)
 
 
 if __name__ == "__main__":

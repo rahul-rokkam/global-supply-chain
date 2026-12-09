@@ -1,8 +1,10 @@
 import { createBrowserRouter, RouterProvider, NavLink, Outlet } from 'react-router';
 import { useEffect, useState } from 'react';
 import { DemoProvider, useDemo } from './lib/store';
-import { PERSONA, POLICIES } from './lib/governance';
+import { FactsProvider } from './lib/facts';
+import { PERSONA, usePolicies } from './lib/governance';
 import { replayEnabled, setReplay } from './lib/genie';
+import { sessionSince } from './lib/session';
 import { GeniePanel } from './components/GeniePanel';
 import { DocViewer } from './components/Drawers';
 import { GenieMark, HalcyonMark, Lock } from './components/icons';
@@ -18,6 +20,7 @@ function Layout() {
   const { openGenie, resetAll, scenario, sessionKey, genieFresh, drawer } = useDemo();
   const [replay, setReplayState] = useState(replayEnabled());
   const [govOpen, setGovOpen] = useState(false);
+  const { policies } = usePolicies();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -68,15 +71,15 @@ function Layout() {
         {govOpen && (
           <div className="card" style={{ position: 'absolute', top: 58, right: 18, width: 460, zIndex: 40, padding: 14 }}>
             <div className="eyebrow accent">Unity Catalog policies in effect for you</div>
-            <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '8px 0 10px' }}>{PERSONA.groups.map((g) => <span key={g} className="group-chip">{g}</span>)}</div>
-            {POLICIES.map((p) => (
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '8px 0 10px' }}>{[`program = ${PERSONA.program}`, 'itar_us_person', 'no cross-program commercials'].map((g) => <span key={g} className="group-chip">{g}</span>)}</div>
+            {policies.map((p) => (
               <div key={p.id} style={{ padding: '8px 0', borderTop: '1px solid var(--card-bd)' }}>
                 <div className="row" style={{ justifyContent: 'space-between' }}><b style={{ fontSize: 12.5 }}>{p.name}</b><span className="badge">{p.kind}</span></div>
                 <div className="mono dim" style={{ fontSize: 10.5, margin: '3px 0' }}>{p.appliesTo}</div>
                 <div className="muted" style={{ fontSize: 11.5 }}>{p.rule}</div>
               </div>
             ))}
-            <div className="dim" style={{ fontSize: 10.5, borderTop: '1px solid var(--card-bd)', paddingTop: 8 }}>Genie, search and actions all execute as {PERSONA.email}. Conversations are governed and logged by Unity AI Gateway.</div>
+            <div className="dim" style={{ fontSize: 10.5, borderTop: '1px solid var(--card-bd)', paddingTop: 8 }}>Enforced by Unity Catalog from your entitlements. Genie runs as you; the app's queries run as the app with your entitlements. Model calls are usage-tracked by Unity AI Gateway.</div>
           </div>
         )}
         <main className="content"><Outlet /></main>
@@ -102,10 +105,12 @@ const router = createBrowserRouter([
 ]);
 
 export default function App() {
-  useEffect(() => { document.body.classList.add('gsc'); }, []);
+  useEffect(() => { document.body.classList.add('gsc'); void sessionSince().catch(() => undefined); }, []);
   return (
     <DemoProvider>
+      <FactsProvider>
       <RouterProvider router={router} />
+      </FactsProvider>
     </DemoProvider>
   );
 }

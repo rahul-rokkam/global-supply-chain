@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { LOT1_DUE, LOT1_PROJECTED } from '../lib/demo';
+import { day, dm, PENDING, useFacts, v, type Facts } from '../lib/facts';
 import { PERSONA } from '../lib/governance';
 import { useDemo } from '../lib/store';
 import { Lock } from '../components/icons';
+import { actionsUrl } from '../lib/session';
 
-// Share Lot 1 delivery progress with the government program office through Open Sharing.
-// The grant is written to Lakebase (app.data_shares); the share itself is illustrative.
+// Share Lot 1 delivery progress with the government program office through Open Sharing (simulated, B09).
+// The request is written to Lakebase (app.data_shares) and the shared items to app.share_outbox; revoking hides them.
 
 const RECIPIENT = {
   org: 'Missile Defense Agency · Program Office',
@@ -14,12 +15,12 @@ const RECIPIENT = {
 };
 const SHARE_NAME = 'halcyon_lot1_delivery_progress';
 
-interface Item { id: string; label: string; detail: string; object: string; defaultOn: boolean }
+interface Item { id: string; label: string; detail: (f: Facts | null) => string; object: string; defaultOn: boolean }
 const ITEMS: Item[] = [
-  { id: 'milestone', label: 'Lot 1 milestone status', detail: 'Forecast against the 29 Jan due date', object: 'halcyon_scm.milestone_impact', defaultOn: true },
-  { id: 'schedule', label: 'Delivery schedule', detail: 'Critical-path dates for the 6 interceptors', object: 'halcyon_scm.work_orders · Lot 1', defaultOn: true },
-  { id: 'recovery', label: 'Recovery actions', detail: 'Transfer and supplier-change status, no costs', object: 'Lakebase app.transfer_orders · app.sourcing_change_requests', defaultOn: true },
-  { id: 'supplier', label: 'IMU supplier performance', detail: 'On-time delivery and quality escapes', object: 'metric view mv_supplier_performance', defaultOn: false },
+  { id: 'milestone', label: 'Lot 1 milestone status', detail: (f) => `Forecast against the ${f ? dm(f.lot1_due) : PENDING} due date`, object: 'metric view mv_milestone_readiness', defaultOn: true },
+  { id: 'schedule', label: 'Delivery schedule', detail: () => 'Critical-path dates for the 6 interceptors', object: 'work_orders · Lot 1', defaultOn: true },
+  { id: 'recovery', label: 'Recovery actions', detail: () => 'Transfer and supplier-change status, no costs', object: 'Lakebase app.transfer_orders · app.sourcing_change_requests', defaultOn: true },
+  { id: 'supplier', label: 'IMU supplier performance', detail: () => 'On-time delivery and quality escapes', object: 'metric view mv_supplier_performance', defaultOn: false },
 ];
 const NEVER = [
   { label: 'Unit costs and pricing', why: 'Column mask · proprietary commercials' },
@@ -41,25 +42,27 @@ export function SharePage() {
   const [err, setErr] = useState<string | null>(null);
   const [share, setShare] = useState<ShareRow | null>(null);
 
-  // Show the share that is already active, if any.
+  // Show a share made earlier in this session, if any.
   useEffect(() => {
-    void fetch('/api/actions').then(async (r) => {
+    void actionsUrl().then((u) => fetch(u)).then(async (r) => {
       const j = (await r.json()) as { shares?: ShareRow[] };
       const active = j.shares?.find((s) => s.status === 'active');
       if (active) setShare(active);
     }).catch(() => undefined);
   }, []);
 
-  const late = Math.round((LOT1_PROJECTED[scenario].getTime() - LOT1_DUE.getTime()) / DAY);
-  const status = late > 0 ? { text: `At risk · +${late} days`, cls: 'bad' } : { text: `On track · ${-late} days margin`, cls: 'ok' };
+  const { f } = useFacts();
+  const proj = f ? day(scenario === 'baseline' ? f.baseline_completion : scenario === 'delayed' ? f.revised_completion : f.transfer_completion) : null;
+  const late = f && proj ? Math.round((proj.getTime() - day(f.lot1_due)!.getTime()) / DAY) : null;
+  const status = late === null ? { text: PENDING, cls: '' } : late > 0 ? { text: `At risk · +${late} days`, cls: 'bad' } : { text: `On track · ${-late} days margin`, cls: 'ok' };
   const recovery = transfer
-    ? `Transfer ${transfer.transfer_id} of 8 approved-alternate IMUs · ${transfer.status.replace(/_/g, ' ')}`
+    ? `Transfer ${transfer.transfer_id} of ${transfer.quantity} approved-alternate IMUs · ${transfer.status.replace(/_/g, ' ')}`
     : sourcing ? `Supplier change ${sourcing.request_id} · in review` : 'No open recovery actions';
   const preview: Record<string, string> = {
     milestone: status.text,
-    schedule: `Projected completion ${LOT1_PROJECTED[scenario].toLocaleDateString([], { month: 'short', day: 'numeric' })}`,
+    schedule: `Projected completion ${proj ? proj.toLocaleDateString([], { month: 'short', day: 'numeric' }) : PENDING}`,
     recovery,
-    supplier: 'Corvane 53% on time · Brightwater 100%',
+    supplier: `Corvane ${v(f?.corvane_otd_12m)}% on time · Brightwater ${v(f?.brightwater_otd_12m)}%`,
   };
   const chosen = ITEMS.filter((i) => picked.has(i.id));
   const expires = isoDay(new Date(Date.now() + days * DAY));
@@ -125,7 +128,7 @@ export function SharePage() {
                   <input type="checkbox" checked={picked.has(i.id)} onChange={() => toggle(i.id)} />
                   <div>
                     <div style={{ fontWeight: 600, fontSize: 14 }}>{i.label}</div>
-                    <div className="muted" style={{ fontSize: 12.5 }}>{i.detail}</div>
+                    <div className="muted" style={{ fontSize: 12.5 }}>{i.detail(f)}</div>
                     <div className="mono dim" style={{ fontSize: 10.5, marginTop: 2 }}>{i.object}</div>
                   </div>
                 </label>
@@ -178,7 +181,7 @@ export function SharePage() {
           <button className="btn primary" style={{ padding: '11px 18px', fontSize: 14 }} onClick={() => void submit()} disabled={busy || chosen.length === 0}>
             {busy ? 'Sharing…' : `Share ${chosen.length} item${chosen.length === 1 ? '' : 's'} with the program office →`}
           </button>
-          <span className="muted" style={{ fontSize: 12.5 }}>Read-only, through Open Sharing. You can revoke it any time.</span>
+          <span className="muted" style={{ fontSize: 12.5 }}>Read-only, through Open Sharing (simulated in this demo). You can revoke it any time.</span>
         </div>
       )}
       {err && <div style={{ color: 'var(--bad)' }}>{err}</div>}

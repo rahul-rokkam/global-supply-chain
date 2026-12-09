@@ -18,3 +18,10 @@ data_gen/out/
 node_modules/
 dist/
 .env
+
+# Local notes
+gsc-prompt-pack*.md
+
+# Demo recordings
+*.mp4
+data_gen/build/

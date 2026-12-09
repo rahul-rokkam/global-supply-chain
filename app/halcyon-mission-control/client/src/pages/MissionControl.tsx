@@ -1,34 +1,29 @@
 import { useAnalyticsQuery } from '@databricks/appkit-ui/react';
 import { useState } from 'react';
 import { NoticeViewer } from '../components/Drawers';
-import { AWARD_DATE, DEMO_TODAY, LOT1_DUE as DUE, LOT1_PROJECTED as PROJ, SAMPLE_QUESTIONS } from '../lib/demo';
+import { SAMPLE_QUESTIONS } from '../lib/demo';
+import { day, dm, PENDING, useFacts, v, type Facts } from '../lib/facts';
 import { useDemo, type Scenario } from '../lib/store';
 import { GenieMark } from '../components/icons';
 
 const DAY = 86400000;
 const days = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / DAY);
-const START = new Date('2026-12-01T12:00:00');
-const END = new Date('2027-03-01T12:00:00');
-const pct = (d: Date) => ((d.getTime() - START.getTime()) / (END.getTime() - START.getTime())) * 100;
 
-const BRIEF: Record<Scenario, { title: string; lede: string }> = {
-  baseline: {
-    title: 'Lot 1 is on track for source selection',
-    lede: 'Six interceptors due for flight qualification on 29 January.',
-  },
-  delayed: {
-    title: 'A late IMU puts Lot 1 at risk',
-    lede: 'Corvane slipped 6 weeks. Lot 1 now misses by 19 days.',
-  },
-  recovered: {
-    title: 'Lot 1 is back on track',
-    lede: '8 approved-alternate IMUs transferred from TALON-SR.',
-  },
-};
+/** Projected Lot 1 completion for each UI scenario, from milestone_impact (B04 engine). */
+function projected(f: Facts, s: Scenario) {
+  return day(s === 'baseline' ? f.baseline_completion : s === 'delayed' ? f.revised_completion : f.transfer_completion);
+}
+
+function brief(f: Facts | null, s: Scenario): { title: string; lede: string } {
+  if (s === 'delayed') return { title: 'A late IMU puts Lot 1 at risk', lede: `Corvane slipped ${v(f?.delay_weeks)} weeks. Lot 1 now misses by ${v(f?.revised_days_late)} days.` };
+  if (s === 'recovered') return { title: 'Lot 1 is back on track', lede: `${v(f?.donor_qty)} approved-alternate IMUs transferred from ${v(f?.donor_program)}.` };
+  return { title: 'Lot 1 is on track for source selection', lede: `Six interceptors due for flight qualification on ${f ? day(f.lot1_due)?.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : PENDING}.` };
+}
 
 export function MissionControl() {
   const { scenario, openGenie } = useDemo();
-  const b = BRIEF[scenario];
+  const { f } = useFacts();
+  const b = brief(f, scenario);
   return (
     <div className="grid" style={{ gap: 22, maxWidth: 1320 }}>
       <section className="mc-brief" style={{ alignItems: 'stretch' }}>
@@ -37,8 +32,8 @@ export function MissionControl() {
           <h1 className="mc-title" style={{ fontSize: 40 }}>{b.title}</h1>
           <p className="mc-lede" style={{ fontSize: 16 }}>{b.lede}</p>
           <div className="countdown" style={{ marginTop: 26 }}>
-            <Count n={days(DEMO_TODAY, AWARD_DATE)} label="days to source selection" />
-            <Count n={days(DEMO_TODAY, DUE)} label="days to Lot 1 milestone" />
+            <Count n={f?.days_to_award} label="days to source selection" />
+            <Count n={f?.days_to_lot1} label="days to Lot 1 milestone" />
           </div>
         </div>
         <Tracker scenario={scenario} />
@@ -51,13 +46,21 @@ export function MissionControl() {
   );
 }
 
-function Count({ n, label }: { n: number; label: string }) {
-  return <div><div className="kpi-val" style={{ fontSize: 34 }}>{n}</div><div className="unit" style={{ fontSize: 12 }}>{label}</div></div>;
+function Count({ n, label }: { n: number | undefined; label: string }) {
+  return <div><div className="kpi-val" style={{ fontSize: 34 }}>{v(n)}</div><div className="unit" style={{ fontSize: 12 }}>{label}</div></div>;
 }
 
 function Tracker({ scenario }: { scenario: Scenario }) {
-  const proj = PROJ[scenario];
-  const late = days(DUE, proj);
+  const { f } = useFacts();
+  if (!f) return <div className="card tracker" style={{ padding: 24 }}><div className="skel" style={{ height: 140 }} /></div>;
+  const due = day(f.lot1_due)!;
+  const proj = projected(f, scenario)!;
+  const today = day(f.demo_today)!;
+  // Timeline window: 2 days before demo_today to 88 days after (dates roll with demo_today).
+  const start = new Date(today.getTime() - 2 * DAY);
+  const end = new Date(today.getTime() + 88 * DAY);
+  const pct = (d: Date) => ((d.getTime() - start.getTime()) / (end.getTime() - start.getTime())) * 100;
+  const late = days(due, proj);
   const color = late > 0 ? 'var(--bad)' : 'var(--ok)';
   return (
     <div className={`card tracker ${late > 0 ? 'bar-bad' : 'bar-ok'}`} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: 24 }}>
@@ -71,7 +74,7 @@ function Tracker({ scenario }: { scenario: Scenario }) {
       <div className="track" style={{ marginTop: 26 }}>
         <div className="line" />
         <div className="fill" style={{ width: `${pct(proj)}%`, background: color }} />
-        <div className="due" style={{ left: `${pct(DUE)}%` }}><span>Due 29 Jan</span></div>
+        <div className="due" style={{ left: `${pct(due)}%` }}><span>Due {dm(f.lot1_due)}</span></div>
         <div className="pin" style={{ left: `${pct(proj)}%`, background: color }} />
       </div>
     </div>
@@ -80,6 +83,7 @@ function Tracker({ scenario }: { scenario: Scenario }) {
 
 function Inbox({ onInvestigate, hidden }: { onInvestigate: () => void; hidden: boolean }) {
   const { data, loading } = useAnalyticsQuery('inbox', {});
+  const { f } = useFacts();
   const hero = data?.find((e) => e.priority === 'Critical');
   const [pdfOpen, setPdfOpen] = useState(false);
   if (hidden) return null;
@@ -90,11 +94,11 @@ function Inbox({ onInvestigate, hidden }: { onInvestigate: () => void; hidden: b
         <div className="row" style={{ justifyContent: 'space-between', gap: 24 }}>
           <div>
             <div className="eyebrow bad">New supplier email · Corvane Navigation</div>
-            <div style={{ fontSize: 19, fontWeight: 650, marginTop: 8 }}>IMU-T7 ship date moves 6 weeks</div>
+            <div style={{ fontSize: 19, fontWeight: 650, marginTop: 8 }}>IMU-T7 ship date moves {v(f?.delay_weeks)} weeks</div>
             <div className="row" style={{ gap: 18, marginTop: 10, fontSize: 13 }}>
-              <span className="muted">Ship date <b className="mono" style={{ color: 'var(--bad)' }}>14 Dec → 25 Jan</b></span>
-              <span className="muted">Expedite <b style={{ color: 'var(--fg)' }}>not possible</b></span>
-              <span className="muted">Source <b style={{ color: 'var(--fg)' }}>single</b></span>
+              <span className="muted">Ship date <b className="mono" style={{ color: 'var(--bad)' }}>{dm(hero.x_original_date)} → {dm(hero.x_revised_date)}</b></span>
+              <span className="muted">Expedite <b style={{ color: 'var(--fg)' }}>{f?.expedite_recovery_days ? `max ${f.expedite_recovery_days} days` : 'not possible'}</b></span>
+              <span className="muted">Source <b style={{ color: 'var(--fg)' }}>{f ? (f.single_source ? 'single' : 'multiple') : PENDING}</b></span>
             </div>
           </div>
           <div className="row" style={{ gap: 10 }}>

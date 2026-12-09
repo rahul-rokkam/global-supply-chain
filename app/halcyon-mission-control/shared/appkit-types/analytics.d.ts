@@ -5,6 +5,24 @@ import type { SQLTypeMarker, SQLStringMarker, SQLNumberMarker, SQLBooleanMarker,
 
 declare module "@databricks/appkit-ui/react" {
   interface QueryRegistry {
+    ai_usage: {
+        name: "ai_usage";
+        parameters: Record<string, never>;
+        result: Array<{
+          /** The name of the serving endpoint. */
+          endpoint_name: string;
+          /** @sqlType BIGINT */
+          requests: number;
+          /** @sqlType BIGINT */
+          input_tokens: number;
+          /** @sqlType BIGINT */
+          output_tokens: number;
+          /** @sqlType STRING */
+          last_request: string;
+          /** @sqlType INT */
+          window_days: number;
+        }>;
+      };
     corvane_open_orders: {
         name: "corvane_open_orders";
         parameters: Record<string, never>;
@@ -23,6 +41,110 @@ declare module "@databricks/appkit-ui/react" {
           status: string;
           /** @sqlType DOUBLE */
           value_musd: number;
+        }>;
+      };
+    demo_facts: {
+        name: "demo_facts";
+        parameters: Record<string, never>;
+        result: Array<{
+          /** @sqlType STRING */
+          demo_today: string;
+          /** @sqlType STRING */
+          award_date: string;
+          /** @sqlType INT */
+          days_to_award: number;
+          /** @sqlType STRING */
+          lot1_due: string;
+          /** @sqlType INT */
+          days_to_lot1: number;
+          /** @sqlType STRING */
+          baseline_completion: string;
+          /** @sqlType BIGINT */
+          baseline_margin: number;
+          /** @sqlType STRING */
+          revised_completion: string;
+          /** @sqlType BIGINT */
+          revised_days_late: number;
+          /** @sqlType BIGINT */
+          expedite_days_late: number;
+          /** @sqlType STRING */
+          transfer_completion: string;
+          /** @sqlType BIGINT */
+          transfer_margin: number;
+          /** @sqlType INT */
+          critical_path_steps: number;
+          /** @sqlType STRING */
+          notice_email_id: string;
+          /** @sqlType STRING */
+          original_ship: string;
+          /** @sqlType STRING */
+          revised_ship: string;
+          /** @sqlType INT */
+          delay_days: number;
+          /** @sqlType INT */
+          delay_weeks: number;
+          /** @sqlType INT */
+          expedite_recovery_days: number;
+          /** @sqlType STRING */
+          hero_supplier_pn: string;
+          /** @sqlType STRING */
+          expedite_text: string;
+          /** @sqlType DOUBLE */
+          notice_confidence: number;
+          /** National Stock Number: the government ID that links the same item across part numbers. (Glossary: NSN) */
+          nsn: string;
+          /** @sqlType STRING */
+          scd_number: string;
+          /** @sqlType BOOLEAN */
+          single_source: boolean;
+          /** @sqlType STRING */
+          donor_spn: string;
+          /** @sqlType STRING */
+          donor_hds_pn: string;
+          /** @sqlType STRING */
+          donor_program: string;
+          /** @sqlType INT */
+          match_pct: number;
+          /** A part that fits, connects and performs the same, and is approved as an alternate on the source control drawing. Proposed by the match score; engineering approves. (Glossary: Form-fit-function equivalent) */
+          donor_proposed: boolean;
+          /** @sqlType STRING */
+          donor_site: string;
+          /** @sqlType INT */
+          donor_qty: number;
+          /** @sqlType BIGINT */
+          specs_compared: number;
+          /** @sqlType BIGINT */
+          specs_exact: number;
+          /** @sqlType BIGINT */
+          programs_searched: number;
+          /** @sqlType STRING */
+          notice_path: string;
+          /** @sqlType STRING */
+          ecn_ref: string;
+          /** @sqlType INT */
+          corvane_otd_prior_12m: number;
+          /** @sqlType INT */
+          corvane_otd_12m: number;
+          /** @sqlType INT */
+          corvane_otd_24m: number;
+          /** @sqlType INT */
+          corvane_otd_drop: number;
+          /** @sqlType INT */
+          corvane_escapes_24m: number;
+          /** @sqlType INT */
+          corvane_programs: number;
+          /** @sqlType INT */
+          brightwater_otd_12m: number;
+          /** @sqlType INT */
+          brightwater_otd_24m: number;
+          /** @sqlType INT */
+          brightwater_escapes_24m: number;
+          /** @sqlType INT */
+          brightwater_programs: number;
+          /** Meridian Risk class from 1 (low) to 5 (high), received through Open Sharing (simulated). (Glossary: Financial stress) */
+          corvane_stress: number;
+          /** Meridian Risk class from 1 (low) to 5 (high), received through Open Sharing (simulated). (Glossary: Financial stress) */
+          brightwater_stress: number;
         }>;
       };
     donor_inventory: {
@@ -51,7 +173,7 @@ declare module "@databricks/appkit-ui/react" {
           need_date: string;
           /** @sqlType STRING */
           storage_location: string;
-          /** TRUE if stock is not needed by the owning program within 120 days and can be offered for inter-program transfer (requires owning PM approval). */
+          /** @sqlType BOOLEAN */
           transferable: boolean;
           /** @sqlType STRING */
           program_manager: string;
@@ -79,6 +201,22 @@ declare module "@databricks/appkit-ui/react" {
           text: string;
           /** @sqlType STRING */
           file_path: string;
+        }>;
+      };
+    governance_policies: {
+        name: "governance_policies";
+        parameters: Record<string, never>;
+        result: Array<{
+          /** @sqlType STRING */
+          kind: string;
+          /** @sqlType STRING */
+          table_name: string;
+          /** @sqlType STRING */
+          target: string;
+          /** @sqlType STRING */
+          policy: string;
+          /** An optional comment describing the routine. */
+          rule: string;
         }>;
       };
     inbox: {
@@ -109,7 +247,7 @@ declare module "@databricks/appkit-ui/react" {
           x_original_date: string;
           /** @sqlType STRING */
           x_revised_date: string;
-          /** @sqlType DOUBLE */
+          /** Days between the supplier's revised ship date and the committed promise date. (Glossary: Slip / delay) */
           x_delay_days: number;
           /** @sqlType STRING */
           x_root_cause: string;
@@ -150,8 +288,58 @@ declare module "@databricks/appkit-ui/react" {
           allocated_wo: string;
           /** @sqlType STRING */
           need_date: string;
-          /** TRUE if stock is not needed by the owning program within 120 days and can be offered for inter-program transfer (requires owning PM approval). */
+          /** @sqlType BOOLEAN */
           transferable: boolean;
+        }>;
+      };
+    knowledge_glossary: {
+        name: "knowledge_glossary";
+        parameters: Record<string, never>;
+        result: Array<{
+          /** @sqlType STRING */
+          term: string;
+          /** @sqlType STRING */
+          definition: string;
+          /** @sqlType STRING */
+          maps_to: string;
+          /** @sqlType STRING */
+          owner: string;
+        }>;
+      };
+    knowledge_metric_views: {
+        name: "knowledge_metric_views";
+        parameters: Record<string, never>;
+        result: Array<{
+          /** @sqlType STRING */
+          name: string;
+          /** @sqlType STRING */
+          fqn: string;
+          /** @sqlType STRING */
+          owner: string;
+          /** @sqlType STRING */
+          view_comment: string;
+          /** @sqlType STRING */
+          kind: string;
+          /** @sqlType STRING */
+          field: string;
+          /** @sqlType STRING */
+          expr: string;
+          /** @sqlType STRING */
+          comment: string;
+        }>;
+      };
+    knowledge_tables: {
+        name: "knowledge_tables";
+        parameters: Record<string, never>;
+        result: Array<{
+          /** Name of the relation. */
+          table_name: string;
+          /** An optional comment that describes the relation. */
+          comment: string;
+          /** @sqlType STRING */
+          owner: string;
+          /** @sqlType STRING */
+          tags: string;
         }>;
       };
     kpis: {
@@ -196,7 +384,7 @@ declare module "@databricks/appkit-ui/react" {
         name: "milestone";
         parameters: Record<string, never>;
         result: Array<{
-          /** @sqlType STRING */
+          /** First production lot: 6 interceptors for flight qualification. Milestone MS-VGP-L1, due 2027-02-02. (Glossary: Lot 1) */
           milestone_id: string;
           /** @sqlType STRING */
           milestone_name: string;
@@ -212,10 +400,28 @@ declare module "@databricks/appkit-ui/react" {
           projected_completion: string;
           /** Days the projected Lot 1 completion falls after the milestone due date (0 if on time). */
           days_late: number;
-          /** Positive = days of margin before the milestone; negative = days late. */
+          /** Schedule margin: days an item can slip before the milestone moves. Negative = days late. (Glossary: Float) */
           schedule_margin_days: number;
           /** @sqlType BOOLEAN */
           meets_milestone: boolean;
+        }>;
+      };
+    ontology: {
+        name: "ontology";
+        parameters: Record<string, never>;
+        result: Array<{
+          /** @sqlType STRING */
+          kind: string;
+          /** @sqlType STRING */
+          from_entity: string;
+          /** @sqlType STRING */
+          to_entity: string;
+          /** @sqlType STRING */
+          table_name: string;
+          /** @sqlType STRING */
+          join_key: string;
+          /** @sqlType STRING */
+          table_type: string;
         }>;
       };
     source_systems: {
@@ -278,11 +484,11 @@ declare module "@databricks/appkit-ui/react" {
           revenue_musd: number;
           /** @sqlType BIGINT */
           years_in_business: number;
-          /** Meridian financial stress class: 1 = lowest risk of financial distress in next 12 months, 5 = highest. */
+          /** Meridian Risk class from 1 (low) to 5 (high), received through Open Sharing (simulated). (Glossary: Financial stress) */
           financial_stress_class: number;
-          /** Percentile likelihood of business failure (higher = riskier). */
+          /** @sqlType BIGINT */
           failure_score_percentile: number;
-          /** Payment performance index 1-100 (80 = pays on terms). */
+          /** @sqlType BIGINT */
           paydex: number;
           /** @sqlType STRING */
           risk_trend: string;

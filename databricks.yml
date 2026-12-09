@@ -1,0 +1,50 @@
+# Root bundle for the rebuilt backend (B03+). The app keeps its own bundle in app/halcyon-mission-control/.
+bundle:
+  name: halcyon-backend
+
+include:
+  - resources/*.yml
+
+sync:
+  include:
+    - src/**
+  exclude:
+    - app/**
+    - assets/**
+    - sql/**
+
+variables:
+  catalog:
+    description: Unity Catalog catalog
+    default: rahul_rokkam
+  schema:
+    description: Target schema for the rebuilt backend
+    default: halcyon_scm_v2
+  warehouse_id:
+    description: SQL warehouse for SQL tasks and the app
+    default: <warehouse-id>
+  llm_endpoint:
+    description: Foundation model endpoint for extraction (B05)
+    default: databricks-claude-sonnet-4-6
+  embedding_endpoint:
+    description: Embedding endpoint for Vector Search managed embeddings (B06)
+    default: databricks-gte-large-en
+  workspace_id:
+    description: Workspace id (filters AI Gateway usage to this workspace)
+    default: "<workspace-id>"
+  genie_space_v2:
+    description: Genie space on the v2 backend (genie/space_id_v2.txt), refreshed by the rebuild job
+    default: <genie-space-id-v2>
+  app_sp:
+    description: Application id of the halcyon-mission-control app service principal (B08 entitlements, grants)
+    default: <app-sp-application-id>
+  vs_endpoint:
+    description: Vector Search endpoint (created once with the CLI in B06)
+    default: halcyon-vs
+
+targets:
+  dev:
+    default: true
+    mode: development
+    workspace:
+      host: https://<workspace-host>

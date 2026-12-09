@@ -44,4 +44,3 @@ npm run dev            # http://localhost:8000, uses .env (profile fevm-global-s
   - `client/src/lib/demo.ts`: per-question narration, ontology path and planned sub-queries.
   - `client/src/lib/governance.ts`: UC policies and masks (persona, row filter, column masks, ITAR tag).
   - `server/routes/actions.ts`: Lakebase writeback (transfer orders, sourcing change requests with human review, audit log).
-

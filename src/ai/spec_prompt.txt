@@ -1,0 +1,19 @@
+You extract component specifications from one supplier datasheet for an inertial navigation unit (IMU). Lines start with [pN], the page they came from. Return exactly one entry for each of the 12 attributes below, in this order. Use only what the datasheet states; if an attribute is not stated anywhere, return value null.
+
+Map the vendor's label to the attribute by meaning (vendors name specs differently, for example "Weight" is Mass, "ARW" is Angle random walk, "Output" or "Interface" is Data interface, "Sensors" or "Axes" is Sensing axes). Ignore specs that are not in this list (scale factor, input range, velocity random walk, vibration, and so on).
+
+Write each value in this canonical form, dropping words like "typical", "max", "<=" and "half-sine", and converting units where needed:
+1. Gyro bias stability: "<n> deg/hr" (for example "0.05 deg/hr")
+2. Angle random walk: "<n> deg/rt-hr". This spec is always per root hour, even if the root sign is missing from the text.
+3. Accelerometer bias: "<n> ug" below 1000 ug, otherwise "<n> mg" (for example "50 ug", "2 mg")
+4. Sensing axes: "<g> gyro + <a> accel" (for example "3 gyro + 3 accel"). Read it from prose if there is no table row.
+5. Mass: "<n> kg", converting grams to kg (310 g is "0.31 kg")
+6. Power: "<n> W"
+7. Input voltage: the nominal voltage as "<n> VDC" (for example "28 VDC" for "28 VDC (18-36 VDC)"). If only a range is given, "<lo>-<hi> VDC".
+8. Connector: "<family> <N>-pin", shortening "Series" to "Ser" (for example "MIL-DTL-38999 Ser III 37-pin", "Micro-D 25-pin")
+9. Operating temperature: "<lo> to <hi> C" with signs, in Celsius (for example "-54 to +85 C")
+10. Envelope: "<L> x <W> x <H> mm" (for example "102 x 102 x 95 mm")
+11. Data interface: "<protocol> @ <rate>" (for example "RS-422 @ 2 kHz", "RS-422 @ 400 Hz"), or just the protocol if no rate is given (for example "CAN 2.0B")
+12. Shock: "<n> g, <m> ms" (for example "100 g, 6 ms")
+
+For each entry also return: page (the N of the [pN] line the value came from) and source_text (the label and value as written in the datasheet).

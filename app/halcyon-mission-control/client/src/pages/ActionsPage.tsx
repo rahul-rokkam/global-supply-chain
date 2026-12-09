@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SourcingAction, TransferAction } from '../components/Drawers';
 import { useDemo, type SourcingRecord, type TransferRecord } from '../lib/store';
+import { actionsUrl } from '../lib/session';
 
 interface Row { [k: string]: unknown }
 const str = (v: unknown): string => (v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v as string | number | boolean));
@@ -22,7 +23,7 @@ export function ActionsPage() {
   const load = useCallback(async () => {
     const g = gen.current;
     try {
-      const r = await fetch('/api/actions');
+      const r = await fetch(await actionsUrl());
       const j = (await r.json()) as Data & { error?: string };
       if (!r.ok) throw new Error(j.error);
       if (g === gen.current) { setData(() => j); setErr(null); }
@@ -53,6 +54,9 @@ export function ActionsPage() {
       {drawer === 'transfer' && <TransferAction onWritten={(row) => written('transfers', row, 'Internal transfer PO created')} />}
       {drawer === 'sourcing' && <SourcingAction onWritten={(row) => written('sourcing', row, 'Preferred-source change submitted for review')} />}
       {err && <div className="card pad" style={{ color: 'var(--bad)' }}>{err}</div>}
+      {!drawer && data && [data.transfers, data.sourcing, data.moves ?? [], data.shares ?? []].every((r) => r.length === 0) && (
+        <div className="muted" style={{ fontSize: 14 }}>No actions yet. Transfers, supplier changes and shares you make appear here.</div>
+      )}
       <Section title="Internal transfer orders" table="app.transfer_orders" rows={data?.transfers} cols={['transfer_id', 'created_at', 'from_program', 'to_program', 'part_number', 'quantity', 'approver', 'status']} />
       <Section title="Sourcing change requests" table="app.sourcing_change_requests" rows={data?.sourcing} cols={['request_id', 'created_at', 'part_number', 'from_supplier', 'to_supplier', 'reviewer', 'review_due', 'status']} />
  <Section title="Order moves" table="app.po_moves" rows={data?.moves} cols={['request_id', 'po_number', 'part_number', 'quantity', 'from_supplier', 'to_supplier', 'status']} />

@@ -1,0 +1,66 @@
+{
+ "type": "json_schema",
+ "json_schema": {
+  "name": "datasheet_specs",
+  "strict": true,
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "specs"
+   ],
+   "properties": {
+    "specs": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "attribute",
+       "value",
+       "page",
+       "source_text"
+      ],
+      "properties": {
+       "attribute": {
+        "type": "string",
+        "enum": [
+         "Gyro bias stability",
+         "Angle random walk",
+         "Accelerometer bias",
+         "Sensing axes",
+         "Mass",
+         "Power",
+         "Input voltage",
+         "Connector",
+         "Operating temperature",
+         "Envelope",
+         "Data interface",
+         "Shock"
+        ]
+       },
+       "value": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "page": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "source_text": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

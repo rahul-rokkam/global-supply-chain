@@ -75,6 +75,23 @@ const DDL = [
      reference_id    TEXT,
      detail          TEXT
    )`,
+  // B09 simulated Open Sharing: what the program office would receive. One row per shared item; the active view
+  // shows only active, unexpired shares, so revoking hides the items at once (DECISIONS.md #36).
+  `CREATE TABLE IF NOT EXISTS app.share_outbox (
+     outbox_id       SERIAL PRIMARY KEY,
+     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+     share_id        TEXT NOT NULL REFERENCES app.data_shares(share_id),
+     recipient       TEXT NOT NULL,
+     item            TEXT NOT NULL,
+     source_object   TEXT,
+     mode            TEXT NOT NULL,
+     payload         JSONB
+   )`,
+  `CREATE OR REPLACE VIEW app.share_outbox_active AS
+     SELECT o.outbox_id, o.created_at, o.share_id, o.recipient, o.item, o.source_object, o.mode, o.payload, s.expires_on
+     FROM app.share_outbox o JOIN app.data_shares s ON s.share_id = o.share_id
+     WHERE s.status = 'active' AND s.expires_on >= CURRENT_DATE`,
+  `COMMENT ON TABLE app.share_outbox IS 'Simulated Open Sharing outbox: items shared with a program office. In production this is an Open Sharing share; only the delivery mechanism changes.'`,
 ];
 
 const Transfer = z.object({
@@ -126,6 +143,14 @@ const Share = z.object({
   sharedBy: z.string().optional(),
 });
 
+// Shared item label (SharePage.tsx) -> the governed object a real Open Sharing share would expose.
+const SHARE_SOURCES: Record<string, string> = {
+  'Lot 1 milestone status': 'metric view mv_milestone_readiness (MS-VGP-L1)',
+  'Delivery schedule': 'work_orders (VANGUARD-GPI Lot 1)',
+  'Recovery actions': 'Lakebase app.transfer_orders, app.sourcing_change_requests (status only, no costs)',
+  'IMU supplier performance': 'metric view mv_supplier_performance (IMU suppliers)',
+};
+
 function actor(req: Request, fallback?: string) {
   return req.header('x-forwarded-email') || fallback || 'alex.morgan@halcyon-defense.example';
 }
@@ -137,21 +162,40 @@ function stamp(prefix: string) {
 
 export async function setupActionRoutes(appkit: AppKitWithLakebase) {
   try {
-    for (const stmt of DDL) await appkit.lakebase.query(stmt);
+    // Each statement on its own: a local run as a non-owner may not replace the app SP's view, which must not
+    // stop the remaining (idempotent) statements.
+    for (const stmt of DDL) {
+      try { await appkit.lakebase.query(stmt); }
+      catch (err) { console.warn('[lakebase] skipped:', (err as Error).message, '·', stmt.trim().split('\n')[0].slice(0, 60)); }
+    }
     console.log('[lakebase] app schema ready');
   } catch (err) {
     console.warn('[lakebase] setup failed:', (err as Error).message);
   }
 
   appkit.server.extend((app) => {
-    app.get('/api/actions', async (_req, res) => {
+    // Database clock, so a browser session can show only the records it created (see ?since=).
+    app.get('/api/actions/now', async (_req, res) => {
+      try {
+        const r = await appkit.lakebase.query('SELECT NOW() AS now');
+        res.json({ now: r.rows[0].now });
+      } catch (err) {
+        res.status(500).json({ error: (err as Error).message });
+      }
+    });
+
+    app.get('/api/actions', async (req, res) => {
+      // Optional ?since=<timestamp>: only rows created at or after it. Without it, everything.
+      const since = typeof req.query.since === 'string' && !Number.isNaN(Date.parse(req.query.since)) ? req.query.since : '-infinity';
+      const q = (table: string, limit: number) =>
+        appkit.lakebase.query(`SELECT * FROM ${table} WHERE created_at >= $1::timestamptz ORDER BY created_at DESC LIMIT ${limit}`, [since]);
       try {
         const [t, s, l, m, sh] = await Promise.all([
-          appkit.lakebase.query('SELECT * FROM app.transfer_orders ORDER BY created_at DESC LIMIT 50'),
-          appkit.lakebase.query('SELECT * FROM app.sourcing_change_requests ORDER BY created_at DESC LIMIT 50'),
-          appkit.lakebase.query('SELECT * FROM app.action_log ORDER BY created_at DESC LIMIT 100'),
-          appkit.lakebase.query('SELECT * FROM app.po_moves ORDER BY created_at DESC LIMIT 100'),
-          appkit.lakebase.query('SELECT * FROM app.data_shares ORDER BY created_at DESC LIMIT 50'),
+          q('app.transfer_orders', 50),
+          q('app.sourcing_change_requests', 50),
+          q('app.action_log', 100),
+          q('app.po_moves', 100),
+          q('app.data_shares', 50),
         ]);
         res.json({ transfers: t.rows, sourcing: s.rows, log: l.rows, moves: m.rows, shares: sh.rows });
       } catch (err) {
@@ -246,9 +290,24 @@ export async function setupActionRoutes(appkit: AppKitWithLakebase) {
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
           [id, who, b.programId, b.recipient, b.items.join('; '), b.mode, b.expiresOn, b.note ?? null],
         );
+        // The PM's Share click is the human approval: write the outbox the recipient would read.
+        for (const item of b.items) {
+          let payload: unknown = null;
+          if (item === 'Recovery actions') {
+            const t = await appkit.lakebase.query(
+              `SELECT transfer_id, part_number, supplier_part, quantity, status FROM app.transfer_orders ORDER BY created_at`);
+            const sc = await appkit.lakebase.query(
+              `SELECT request_id, part_number, from_supplier, to_supplier, status FROM app.sourcing_change_requests ORDER BY created_at`);
+            payload = { transfers: t.rows, sourcing_changes: sc.rows };
+          }
+          await appkit.lakebase.query(
+            `INSERT INTO app.share_outbox (share_id, recipient, item, source_object, mode, payload) VALUES ($1,$2,$3,$4,$5,$6)`,
+            [id, b.recipient, item, SHARE_SOURCES[item] ?? null, b.mode, payload === null ? null : JSON.stringify(payload)],
+          );
+        }
         await appkit.lakebase.query(
           `INSERT INTO app.action_log (actor, action, reference_id, detail) VALUES ($1,$2,$3,$4)`,
-          [who, 'Delivery progress shared (Open Sharing)', id, `${b.items.length} items to ${b.recipient}; ${b.mode}; expires ${b.expiresOn}`],
+          [who, 'Delivery progress shared (Open Sharing, simulated)', id, `${b.items.length} items to ${b.recipient} via share outbox; ${b.mode}; expires ${b.expiresOn}`],
         );
         res.status(201).json(r.rows[0]);
       } catch (err) {
@@ -266,7 +325,7 @@ export async function setupActionRoutes(appkit: AppKitWithLakebase) {
         if (r.rows.length === 0) return void res.status(404).json({ error: 'Share not found' });
         await appkit.lakebase.query(
           `INSERT INTO app.action_log (actor, action, reference_id, detail) VALUES ($1,$2,$3,$4)`,
-          [who, 'Share revoked', req.params.id, 'Recipient access removed'],
+          [who, 'Share revoked', req.params.id, 'Recipient access removed; items hidden from the share outbox'],
         );
         res.json(r.rows[0]);
       } catch (err) {
@@ -274,9 +333,21 @@ export async function setupActionRoutes(appkit: AppKitWithLakebase) {
       }
     });
 
+    // Read-only: what the program office would see now (active, unexpired shares only), and every outbox row.
+    app.get('/api/actions/outbox', async (_req, res) => {
+      try {
+        const active = await appkit.lakebase.query('SELECT * FROM app.share_outbox_active ORDER BY outbox_id');
+        const all = await appkit.lakebase.query(
+          'SELECT o.outbox_id, o.share_id, o.item, s.status FROM app.share_outbox o JOIN app.data_shares s ON s.share_id = o.share_id ORDER BY o.outbox_id');
+        res.json({ active: active.rows, all: all.rows });
+      } catch (err) {
+        res.status(500).json({ error: (err as Error).message });
+      }
+    });
+
     app.post('/api/actions/reset', async (_req, res) => {
       try {
-        for (const t of ['app.transfer_orders', 'app.sourcing_change_requests', 'app.po_moves', 'app.data_shares', 'app.action_log']) await appkit.lakebase.query(`DELETE FROM ${t}`);
+        for (const t of ['app.transfer_orders', 'app.sourcing_change_requests', 'app.po_moves', 'app.share_outbox', 'app.data_shares', 'app.action_log']) await appkit.lakebase.query(`DELETE FROM ${t}`);
         res.json({ ok: true });
       } catch (err) {
         res.status(500).json({ error: (err as Error).message });

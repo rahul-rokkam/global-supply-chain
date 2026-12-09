@@ -1,4 +1,5 @@
 """Shared constants for the Halcyon Defense Systems demo dataset (all synthetic)."""
+import os
 from datetime import date
 
 CATALOG = "rahul_rokkam"
@@ -9,9 +10,19 @@ VOLUME_PATH = f"/Volumes/{CATALOG}/{SCHEMA}/{VOLUME}"
 PROFILE = "fevm-global-supply-chain"
 WAREHOUSE_ID = "<warehouse-id>"
 
-# Demo "today". Every relative date in the story is computed from this.
-TODAY = date(2026, 12, 3)
-SEED = 20261203
+# Demo "today". The story was authored with BASE_TODAY = 2026-12-03; every date is generated as that
+# literal shifted by SHIFT, so all offsets (and hero numbers) are identical for any demo_today.
+# Override with GSC_DEMO_TODAY=YYYY-MM-DD; default is the run date.
+BASE_TODAY = date(2026, 12, 3)
+DEMO_TODAY = date.fromisoformat(os.environ["GSC_DEMO_TODAY"]) if os.environ.get("GSC_DEMO_TODAY") else date.today()
+SHIFT = DEMO_TODAY - BASE_TODAY
+TODAY = DEMO_TODAY
+SEED = 20261203  # fixed: never derive from the date
+
+# Rebuilt backend (B00): raw landing and pipeline target. The legacy load.py still targets SCHEMA.
+SCHEMA_V2 = "halcyon_scm_v2"
+FQ_V2 = f"{CATALOG}.{SCHEMA_V2}"
+LANDING_PATH = f"/Volumes/{CATALOG}/{SCHEMA_V2}/landing"
 
 # ---- Hero storyline -------------------------------------------------------
 HERO_PROGRAM = "VANGUARD-GPI"

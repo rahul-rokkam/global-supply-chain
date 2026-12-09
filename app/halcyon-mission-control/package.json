@@ -17,11 +17,13 @@
     "format:fix": "prettier --write .",
     "test": "vitest run",
     "clean": "rm -rf client/dist dist build node_modules",
-    "prebuild": "npm run sync && npm run typegen -- --wait",
-    "predev": "npm run sync && npm run typegen",
+    "prebuild": "npm run queries",
+    "predev": "npm run queries",
     "sync": "appkit plugin sync --write --silent",
     "typegen": "appkit generate-types",
-    "setup": "appkit setup --write"
+    "setup": "appkit setup --write",
+    "queries": "node scripts/render-queries.mjs",
+    "pretypegen": "npm run queries"
   },
   "keywords": [],
   "author": "",

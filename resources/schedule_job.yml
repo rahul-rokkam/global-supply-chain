@@ -1,0 +1,93 @@
+resources:
+  jobs:
+    halcyon_backend_job:
+      name: halcyon-backend-job
+      description: >-
+        Rebuilds the halcyon_scm_v2 backend: governance setup (entitlements, policy functions), pipeline, then B05 AI extraction (new rows only), publish of the
+        AI-dependent gold tables, evaluation against ground truth, B06 equivalence matching, the schedule scenarios and
+        the B04 schedule impact engine.
+      max_concurrent_runs: 1
+      queue:
+        enabled: true
+      # DECISIONS.md #41: a new file in the supplier inbox runs the rebuild (plus manual runs).
+      trigger:
+        pause_status: UNPAUSED
+        file_arrival:
+          url: /Volumes/${var.catalog}/${var.schema}/landing/portal/inbox/
+          min_time_between_triggers_seconds: 60
+      # DECISIONS.md #42: stop downstream on failure and email the owner.
+      email_notifications:
+        on_failure: ["${workspace.current_user.userName}"]
+      environments:
+        - environment_key: default
+          spec:
+            client: "4"
+      tasks:
+        - task_key: governance_setup
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/governance/setup.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}", "--app_sp", "${var.app_sp}"]
+        - task_key: pipeline
+          depends_on: [{task_key: governance_setup}]
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.halcyon_backend.id}
+            full_refresh: false
+        - task_key: ai_extract
+          depends_on: [{task_key: pipeline}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/ai/extract.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}", "--llm_endpoint", "${var.llm_endpoint}", "--src_dir", "${workspace.file_path}/src/ai"]
+        - task_key: publish
+          depends_on: [{task_key: ai_extract}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/ai/publish.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}", "--src_dir", "${workspace.file_path}/src/ai"]
+        - task_key: evaluate
+          depends_on: [{task_key: publish}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/ai/evaluate.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}"]
+        - task_key: match
+          depends_on: [{task_key: publish}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/match/match.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}", "--vs_endpoint", "${var.vs_endpoint}",
+                         "--embedding_endpoint", "${var.embedding_endpoint}", "--llm_endpoint", "${var.llm_endpoint}"]
+        - task_key: publish_scenarios
+          depends_on: [{task_key: match}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/ai/publish.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}", "--src_dir", "${workspace.file_path}/src/ai",
+                         "--tables", "scenarios"]
+        - task_key: schedule_engine
+          depends_on: [{task_key: publish_scenarios}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/schedule/schedule_engine.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}"]
+        - task_key: semantics
+          depends_on: [{task_key: schedule_engine}, {task_key: evaluate}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/semantics/semantics.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}", "--workspace_id", "${var.workspace_id}",
+                         "--llm_endpoint", "${var.llm_endpoint}", "--embedding_endpoint", "${var.embedding_endpoint}",
+                         "--pipeline_dir", "${workspace.file_path}/src/pipeline"]
+        - task_key: genie_refresh
+          depends_on: [{task_key: semantics}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../genie/build_space_v2.py
+            parameters: ["--root", "${workspace.file_path}", "--schema", "${var.schema}", "--space-id", "${var.genie_space_v2}"]
+        - task_key: smoke_test
+          depends_on: [{task_key: genie_refresh}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../tools/answer_key.py
+            parameters: ["--root", "${workspace.file_path}", "--schema", "${var.schema}", "--check"]
