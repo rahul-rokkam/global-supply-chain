@@ -90,7 +90,7 @@ export function CompareCard({ table }: { table: GenieTable }) {
         <button className="btn primary" onClick={() => { closeGenie(); void nav('/suppliers'); }}>
           {sourcing ? `✓ ${sourcing.request_id} sent for review` : 'Open supplier analysis →'}
         </button>
-        <span className="dim" style={{ fontSize: 11 }}>Meridian data via Open Sharing</span>
+        <span className="dim" style={{ fontSize: 11 }}>Meridian data via Open Sharing (simulated feed)</span>
       </div>
     </div>
   );

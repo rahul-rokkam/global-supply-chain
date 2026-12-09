@@ -38,6 +38,7 @@ seed = [
     (me, "Alex Morgan (Program Manager) via Genie", "VANGUARD-GPI", False, True,
      "Signed-in presenter: Genie runs on behalf of this user; also the job identity"),
 ]
+spark.sql(f"COMMENT ON TABLE {FQ}.entitlements IS 'Entitlements: who (the identity running the query) sees which program, cross-program commercials and ITAR data. Drives the UC row filter and column masks.'")
 spark.createDataFrame(seed, "principal STRING, persona STRING, program STRING, can_see_cross_program_commercials BOOLEAN, "
                             "itar_us_person BOOLEAN, note STRING").createOrReplaceTempView("seed")
 spark.sql(f"MERGE INTO {FQ}.entitlements t USING seed s ON t.principal = s.principal WHEN NOT MATCHED THEN INSERT *")
@@ -72,6 +73,11 @@ existing = {r.tableName for r in spark.sql(f"SHOW TABLES IN {FQ}").collect()}
 spark.sql(f"GRANT USE SCHEMA ON SCHEMA {FQ} TO `{args.app_sp}`")
 spark.sql(f"REVOKE SELECT ON SCHEMA {FQ} FROM `{args.app_sp}`")  # idempotent; removes the first, too-broad grant
 granted = []
+# The governance lens reads each policy's rule text from information_schema.routines, which lists only functions the
+# reader can EXECUTE (cutover, approved 2026-12-09).
+for fn in ("gov_program_boundary", "gov_mask_cross_program_double", "gov_mask_cross_program_string",
+           "gov_mask_cross_program_date", "gov_mask_itar_text"):
+    spark.sql(f"GRANT EXECUTE ON FUNCTION {FQ}.{fn} TO `{args.app_sp}`")
 for t in CONSUMPTION:
     if t in existing:
         spark.sql(f"GRANT SELECT ON TABLE {FQ}.{t} TO `{args.app_sp}`")

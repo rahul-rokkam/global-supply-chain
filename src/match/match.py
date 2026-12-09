@@ -45,6 +45,7 @@ def publish_table(name, cols, comment, select):
         if [f.name for f in spark.table(f"{S}.{name}").schema.fields] != want:
             spark.sql(f"DROP TABLE {S}.{name}")
     spark.sql(f"CREATE TABLE IF NOT EXISTS {S}.{name} ({cols}) COMMENT '{comment}'")
+    spark.sql(f"COMMENT ON TABLE {S}.{name} IS '{comment}'")  # refresh the comment on existing tables
     spark.sql(f"INSERT OVERWRITE {S}.{name} {select}")
 
 
@@ -53,6 +54,7 @@ spark.sql(f"""CREATE TABLE IF NOT EXISTS {S}.part_search_text (
   part_id STRING NOT NULL, program_id STRING, text STRING, CONSTRAINT pk_part_search_text PRIMARY KEY (part_id))
   COMMENT 'Text per part for Vector Search: nomenclature, part numbers, supplier, PO line text, datasheet text.'
   TBLPROPERTIES (delta.enableChangeDataFeed = true)""")
+spark.sql(f"COMMENT ON TABLE {S}.part_search_text IS 'Text per part for Vector Search: nomenclature, part numbers, supplier, PO line text, datasheet text.'")
 spark.sql(f"""MERGE INTO {S}.part_search_text t USING (
   SELECT p.part_id, p.program_id,
          concat_ws('. ', p.nomenclature, concat('P/N ', p.part_number), concat('Supplier P/N ', p.supplier_part_number),

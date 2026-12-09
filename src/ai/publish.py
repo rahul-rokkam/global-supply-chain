@@ -52,6 +52,7 @@ def publish_table(ddl: str):
     if rows and [f.name for f in spark.table(name).schema.fields] != want:
         spark.sql(f"DROP TABLE {name}")
     spark.sql(f"CREATE TABLE IF NOT EXISTS {name} ({cols}\n) {comment}")
+    spark.sql(f"COMMENT ON TABLE {name} IS {comment[len('COMMENT '):]}")  # an existing table keeps its old comment otherwise
     spark.sql(f"INSERT OVERWRITE {name} {select}")
 
 c = lambda q: spark.sql(q).collect()[0][0]

@@ -41,7 +41,7 @@ resources:
           uc_securable:
             securable_full_name: ${var.files_id}
             securable_type: VOLUME
-            permission: WRITE_VOLUME
+            permission: READ_VOLUME
         - name: genie-space
           genie_space:
             name: ${var.genie_space_name}
@@ -61,9 +61,9 @@ targets:
 
     variables:
       sql_warehouse_id: <warehouse-id>
-      files_path: /Volumes/rahul_rokkam/halcyon_scm/raw
-      files_id: rahul_rokkam.halcyon_scm.raw
-      genie_space_id: <genie-space-id>
-      genie_space_name: VANGUARD-GPI Supply Chain Agent
+      files_path: /Volumes/rahul_rokkam/halcyon_scm_v2/landing
+      files_id: rahul_rokkam.halcyon_scm_v2.landing
+      genie_space_id: <genie-space-id-v2>
+      genie_space_name: VANGUARD-GPI Supply Chain Agent (v2 backend)
       postgres_branch: projects/halcyon-ops/branches/production
       postgres_database: projects/halcyon-ops/branches/production/databases/databricks-postgres

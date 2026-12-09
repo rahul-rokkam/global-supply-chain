@@ -60,6 +60,7 @@ for name, cols, comment, select in (
          WHERE part_id IS NOT NULL AND wo_id IN (SELECT wo_id FROM {S}.work_orders) GROUP BY wo_id, part_id"""),
 ):
     spark.sql(f"CREATE TABLE IF NOT EXISTS {S}.{name} ({cols}) COMMENT {q(comment)}")
+    spark.sql(f"COMMENT ON TABLE {S}.{name} IS {q(comment)}")
     spark.sql(f"INSERT OVERWRITE {S}.{name} {select}")
     TYPES[name] = "MANAGED"
 
@@ -294,6 +295,7 @@ GLOSSARY = [  # term, definition, maps_to, owner, column to carry the definition
 ]
 spark.sql(f"""CREATE TABLE IF NOT EXISTS {S}.glossary (term STRING NOT NULL, definition STRING, maps_to STRING, owner STRING,
   CONSTRAINT pk_glossary PRIMARY KEY (term)) COMMENT 'Business glossary for the VANGUARD-GPI program. Definitions are also column comments.'""")
+spark.sql(f"COMMENT ON TABLE {S}.glossary IS 'Business glossary for the VANGUARD-GPI program. Definitions are also column comments.'")
 spark.createDataFrame([g[:4] for g in GLOSSARY], "term STRING, definition STRING, maps_to STRING, owner STRING") \
     .createOrReplaceTempView("g")
 spark.sql(f"INSERT OVERWRITE {S}.glossary SELECT * FROM g")
@@ -405,6 +407,7 @@ for name, cols, comment, select in (
     if name in TYPES and [f.name for f in spark.table(f"{S}.{name}").schema.fields] != [c.strip().split()[0] for c in cols.split(", ") if not c.startswith("CONSTRAINT")]:
         spark.sql(f"DROP TABLE {S}.{name}")
     spark.sql(f"CREATE TABLE IF NOT EXISTS {S}.{name} ({cols}) COMMENT {q(comment)}")
+    spark.sql(f"COMMENT ON TABLE {S}.{name} IS {q(comment)}")
     spark.sql(f"INSERT OVERWRITE {S}.{name} {select}")
 
 # ---------------------------------------------------------------- 6. AI Gateway usage (B10 badge)
