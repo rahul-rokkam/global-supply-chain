@@ -1,0 +1,24 @@
+resources:
+  jobs:
+    halcyon_demo_reset:
+      name: halcyon-demo-reset
+      description: >-
+        Rehearsal reset: removes the held-back files from landing/ and their bronze and extraction rows, then runs the
+        rebuild job. Reset the Lakebase app tables in the app with Shift+Alt+X.
+      max_concurrent_runs: 1
+      environments:
+        - environment_key: default
+          spec:
+            client: "4"
+      email_notifications:
+        on_failure: ["${workspace.current_user.userName}"]
+      tasks:
+        - task_key: reset
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/jobs/demo_reset.py
+            parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}"]
+        - task_key: rebuild
+          depends_on: [{task_key: reset}]
+          run_job_task:
+            job_id: ${resources.jobs.halcyon_backend_job.id}

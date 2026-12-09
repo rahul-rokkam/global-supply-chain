@@ -7,6 +7,17 @@ resources:
         AI-dependent gold tables, evaluation against ground truth, B06 equivalence matching, the schedule scenarios and
         the B04 schedule impact engine.
       max_concurrent_runs: 1
+      queue:
+        enabled: true
+      # DECISIONS.md #41: a new file in the supplier inbox runs the rebuild (plus manual runs).
+      trigger:
+        pause_status: UNPAUSED
+        file_arrival:
+          url: /Volumes/${var.catalog}/${var.schema}/landing/portal/inbox/
+          min_time_between_triggers_seconds: 60
+      # DECISIONS.md #42: stop downstream on failure and email the owner.
+      email_notifications:
+        on_failure: ["${workspace.current_user.userName}"]
       environments:
         - environment_key: default
           spec:
@@ -66,4 +77,17 @@ resources:
           spark_python_task:
             python_file: ../src/semantics/semantics.py
             parameters: ["--catalog", "${var.catalog}", "--schema", "${var.schema}", "--workspace_id", "${var.workspace_id}",
-                         "--llm_endpoint", "${var.llm_endpoint}", "--embedding_endpoint", "${var.embedding_endpoint}"]
+                         "--llm_endpoint", "${var.llm_endpoint}", "--embedding_endpoint", "${var.embedding_endpoint}",
+                         "--pipeline_dir", "${workspace.file_path}/src/pipeline"]
+        - task_key: genie_refresh
+          depends_on: [{task_key: semantics}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../genie/build_space_v2.py
+            parameters: ["--root", "${workspace.file_path}", "--schema", "${var.schema}", "--space-id", "${var.genie_space_v2}"]
+        - task_key: smoke_test
+          depends_on: [{task_key: genie_refresh}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../tools/answer_key.py
+            parameters: ["--root", "${workspace.file_path}", "--schema", "${var.schema}", "--check"]

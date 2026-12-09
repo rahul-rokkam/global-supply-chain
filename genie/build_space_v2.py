@@ -15,16 +15,20 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data_gen"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+_ARG_ROOT = next((sys.argv[i + 1] for i, a in enumerate(sys.argv[:-1]) if a == "--root"), None)  # job task: no __file__
+_ROOT = Path(_ARG_ROOT) if _ARG_ROOT else Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(_ROOT / "data_gen"))
+sys.path.insert(0, str(_ROOT / "genie"))
 import config as C  # noqa: E402
 from build_space import EM, cols, hid  # noqa: E402
 from databricks.sdk import WorkspaceClient  # noqa: E402
 from databricks.sdk.service.sql import StatementState  # noqa: E402
 
-HERE = Path(__file__).parent
+HERE = _ROOT / "genie"
 ap = argparse.ArgumentParser()
 ap.add_argument("--schema", default="halcyon_scm_v2")
+ap.add_argument("--root", help="repo root (job task)")
+ap.add_argument("--space-id", help="update this space (job task); default: genie/space_id_v2.txt, created if missing")
 args = ap.parse_args()
 S = f"{C.CATALOG}.{args.schema}"
 SID_FILE = HERE / "space_id_v2.txt"
@@ -32,7 +36,7 @@ TITLE = "VANGUARD-GPI Supply Chain Agent (v2 backend)"
 DESC = ("Rebuilt backend for the VANGUARD-GPI demo: computed schedule impact, AI-extracted supplier notices and specs, "
         "evidence-based part equivalence, governed metric views. Synthetic data.")
 
-w = WorkspaceClient(profile=C.PROFILE)
+w = WorkspaceClient() if "DATABRICKS_RUNTIME_VERSION" in __import__("os").environ else WorkspaceClient(profile=C.PROFILE)
 
 
 def sql(q: str) -> list[list]:
@@ -153,10 +157,10 @@ if __name__ == "__main__":
         sql(s)
     payload = json.dumps(build())
     body = {"serialized_space": payload, "title": TITLE, "description": DESC, "warehouse_id": C.WAREHOUSE_ID}
-    if SID_FILE.exists():
-        sid = SID_FILE.read_text().strip()
+    if args.space_id or SID_FILE.exists():
+        sid = args.space_id or SID_FILE.read_text().strip()
         w.api_client.do("PATCH", f"/api/2.0/genie/spaces/{sid}", body=body)
-        print("updated", sid)
+        print(json.dumps({"task": "genie_refresh", "space_id": sid, "examples_checked": len(EXAMPLES), "instructions": len(INSTRUCTIONS)}))
     else:
         sid = w.api_client.do("POST", "/api/2.0/genie/spaces", body=body)["space_id"]
         SID_FILE.write_text(sid)

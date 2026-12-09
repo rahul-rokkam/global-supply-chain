@@ -10,11 +10,7 @@ sync:
     - src/**
   exclude:
     - app/**
-    - data_gen/**
     - assets/**
-    - evidence/**
-    - tools/**
-    - genie/**
     - sql/**
 
 variables:
@@ -36,6 +32,9 @@ variables:
   workspace_id:
     description: Workspace id (filters AI Gateway usage to this workspace)
     default: "<workspace-id>"
+  genie_space_v2:
+    description: Genie space on the v2 backend (genie/space_id_v2.txt), refreshed by the rebuild job
+    default: <genie-space-id-v2>
   app_sp:
     description: Application id of the halcyon-mission-control app service principal (B08 entitlements, grants)
     default: <app-sp-application-id>

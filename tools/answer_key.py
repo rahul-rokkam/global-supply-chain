@@ -20,7 +20,10 @@ from databricks.sdk.service.sql import StatementState
 PROFILE = "fevm-global-supply-chain"
 WAREHOUSE_ID = "<warehouse-id>"
 CATALOG = "rahul_rokkam"
-ROOT = Path(__file__).resolve().parents[1]
+# --root: repo root when run as a job task (serverless tasks have no __file__).
+_ARG_ROOT = next((sys.argv[i + 1] for i, a in enumerate(sys.argv[:-1]) if a == "--root"), None)
+ROOT = Path(_ARG_ROOT) if _ARG_ROOT else Path(__file__).resolve().parents[1]
+IN_JOB = "DATABRICKS_RUNTIME_VERSION" in __import__("os").environ
 BASELINE = ROOT / "evidence" / "answer_key.json"
 REPORT = ROOT / "evidence" / "answer_key.md"
 
@@ -148,9 +151,9 @@ def main() -> int:
     ap.add_argument("--schema", default="halcyon_scm")
     ap.add_argument("--demo-today", help="override; default: the schema's landing/registry.json, or 2026-12-03 for halcyon_scm")
     ap.add_argument("--check", action="store_true", help="compare with evidence/answer_key.json instead of rewriting it")
-    a = ap.parse_args()
+    a = (ap.add_argument('--root', help='repo root (job task)') and None) or ap.parse_args()
     S = f"{CATALOG}.{a.schema}"
-    w = WorkspaceClient(profile=PROFILE)
+    w = WorkspaceClient() if IN_JOB else WorkspaceClient(profile=PROFILE)
     today = a.demo_today or demo_today(w, a.schema)
     claims = [(k, LEGACY_SQL.get(k, sql) if a.schema == "halcyon_scm" else V2_SQL.get(k, sql)) for k, _, _, sql in CLAIMS]
     values = {k: run(w, sql.format(S=S, T=f"DATE'{today}'")) for k, sql in claims}
@@ -189,4 +192,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    rc = main()
+    if rc:  # a job runner treats any SystemExit, even 0, as a failure, so exit only on failure
+        sys.exit(rc)

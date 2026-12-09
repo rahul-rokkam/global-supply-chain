@@ -23,6 +23,8 @@ p.add_argument("--schema", required=True)
 p.add_argument("--workspace_id", required=True)
 p.add_argument("--llm_endpoint", required=True)
 p.add_argument("--embedding_endpoint", required=True)
+p.add_argument("--pipeline_dir", help="src/pipeline folder: foreign keys declared there are added to the ontology when a "
+               "pipeline refresh has dropped them from information_schema")
 args = p.parse_args()
 CAT, SCH = args.catalog, args.schema
 S = f"`{CAT}`.`{SCH}`"
@@ -98,6 +100,20 @@ for t, name, notnull, clause in KEYS:
     spark.sql(f"ALTER TABLE {S}.{t} ADD CONSTRAINT {name} {clause}")
     added.append(name)
     have = constraints()
+
+# information_schema can lag a just-added key; wait until every re-added key is visible so the ontology
+# (step 5) is complete on every run, not only on the next one.
+import time  # noqa: E402
+FK_VISIBLE = f"""SELECT count(DISTINCT tc.constraint_name) = (SELECT count(*) FROM `{CAT}`.information_schema.table_constraints
+      WHERE table_schema = '{SCH}' AND constraint_type = 'FOREIGN KEY')
+  FROM `{CAT}`.information_schema.table_constraints tc
+  JOIN `{CAT}`.information_schema.key_column_usage k ON k.constraint_schema = tc.constraint_schema AND k.constraint_name = tc.constraint_name
+  JOIN `{CAT}`.information_schema.constraint_column_usage u ON u.constraint_schema = tc.constraint_schema AND u.constraint_name = tc.constraint_name
+  WHERE tc.table_schema = '{SCH}' AND tc.constraint_type = 'FOREIGN KEY'"""
+for _ in range(30):
+    if all((t, n) in constraints() for t, n, _, _ in KEYS if n in added) and spark.sql(FK_VISIBLE).collect()[0][0]:
+        break
+    time.sleep(10)
 
 # ---------------------------------------------------------------- 2. metric views
 cal = rows(f"SELECT CAST(demo_today AS STRING) AS t FROM {S}.demo_calendar")[0]["t"]
@@ -344,6 +360,28 @@ JOIN `{CAT}`.information_schema.key_column_usage kcu
 JOIN `{CAT}`.information_schema.constraint_column_usage ccu
   ON ccu.constraint_catalog = tc.constraint_catalog AND ccu.constraint_schema = tc.constraint_schema AND ccu.constraint_name = tc.constraint_name
 WHERE tc.table_schema = '{SCH}' AND tc.constraint_type = 'FOREIGN KEY'""")
+# Foreign keys declared in the pipeline SQL. A pipeline refresh can drop an MV-to-MV key from information_schema
+# (seen for inventory_index and wo_materials -> parts_master), so declared keys missing there are added with
+# source = 'declared in pipeline'.
+import re  # noqa: E402
+from pathlib import Path  # noqa: E402
+declared = []
+if args.pipeline_dir:
+    for f in sorted(Path(args.pipeline_dir).glob("*.sql")):
+        for blk in re.split(r"CREATE OR REFRESH (?:MATERIALIZED VIEW|STREAMING TABLE) ", f.read_text())[1:]:
+            tbl = blk.split()[0]
+            head = blk.split("\nAS", 1)[0]
+            for name, cols, ref in re.findall(r"CONSTRAINT (fk_\w+) FOREIGN KEY \(([^)]*)\) REFERENCES \$\{catalog\}\.\$\{schema\}\.(\w+)", head):
+                for col in [c.strip() for c in cols.split(",")]:
+                    declared.append((tbl, ref, col, name))
+spark.createDataFrame(declared or [("", "", "", "")], "from_table STRING, to_table STRING, join_key STRING, constraint_name STRING") \
+    .where("from_table <> ''").createOrReplaceTempView("declared_fk")
+spark.sql("""CREATE OR REPLACE TEMP VIEW rel_all AS
+SELECT from_table, to_table, join_key, constraint_name, 'unity_catalog' AS source FROM rel
+UNION ALL
+SELECT d.from_table, d.to_table, d.join_key, d.constraint_name, 'declared in pipeline' FROM declared_fk d
+WHERE NOT EXISTS (SELECT 1 FROM rel r WHERE r.constraint_name = d.constraint_name)""")
+
 spark.sql(f"""CREATE OR REPLACE TEMP VIEW ent AS
 SELECT regexp_replace(regexp_replace(regexp_replace(initcap(replace({ENT}, '_', ' ')), '^Po ', 'PO '), '^Wo ', 'WO '), '^Mv ', 'Metric View: ') AS entity, t.table_name, t.comment AS description,
        (SELECT max(tag_value) FROM `{CAT}`.information_schema.table_tags g
@@ -353,16 +391,16 @@ SELECT regexp_replace(regexp_replace(regexp_replace(initcap(replace({ENT}, '_', 
          WHERE g.schema_name = '{SCH}' AND g.table_name = t.table_name AND g.tag_name <> 'business_owner') AS tags,
        t.table_type
 FROM `{CAT}`.information_schema.tables t
-WHERE t.table_schema = '{SCH}' AND (t.table_name IN (SELECT from_table FROM rel) OR t.table_name IN (SELECT to_table FROM rel)
+WHERE t.table_schema = '{SCH}' AND (t.table_name IN (SELECT from_table FROM rel_all) OR t.table_name IN (SELECT to_table FROM rel_all)
                                     OR t.table_type = 'METRIC_VIEW')""")
 for name, cols, comment, select in (
     ("ontology_entities", "entity STRING, table_name STRING NOT NULL, description STRING, business_owner STRING, tags STRING, table_type STRING, "
      "CONSTRAINT pk_ontology_entities PRIMARY KEY (table_name)",
      "Ontology entities, generated from Unity Catalog keys after every run: one per table with keys, plus metric views.",
      "SELECT * FROM ent"),
-    ("ontology_relationships", "from_entity STRING, to_entity STRING, join_key STRING, from_table STRING, to_table STRING, constraint_name STRING",
-     "Ontology relationships, generated from the foreign keys in Unity Catalog after every run.",
-     "SELECT f.entity, t.entity, r.join_key, r.from_table, r.to_table, r.constraint_name FROM rel r "
+    ("ontology_relationships", "from_entity STRING, to_entity STRING, join_key STRING, from_table STRING, to_table STRING, constraint_name STRING, source STRING",
+     "Ontology relationships from the foreign keys in Unity Catalog, plus keys declared in the pipeline that a refresh dropped (source column).",
+     "SELECT f.entity, t.entity, r.join_key, r.from_table, r.to_table, r.constraint_name, r.source FROM rel_all r "
      "JOIN ent f ON f.table_name = r.from_table JOIN ent t ON t.table_name = r.to_table")):
     if name in TYPES and [f.name for f in spark.table(f"{S}.{name}").schema.fields] != [c.strip().split()[0] for c in cols.split(", ") if not c.startswith("CONSTRAINT")]:
         spark.sql(f"DROP TABLE {S}.{name}")
