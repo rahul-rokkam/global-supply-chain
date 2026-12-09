@@ -2,7 +2,6 @@
 
 A 5-minute defense industrial base demo. A program manager at the fictional **Halcyon Defense Systems** handles a late single-source IMU on an interceptor program ahead of a source selection. The demo uses Genie, an ontology trace, unstructured part matching, Unity Catalog governance, Lakebase writeback and Open Sharing vendor data.
 
-The talk track is in [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md).
 
 ## Where things live
 | Asset | Location |
